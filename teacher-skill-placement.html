@@ -71,6 +71,9 @@ hr{border:0;border-top:1px solid #e5eaf1;margin:20px 0}
 .manual-question{display:flex;gap:10px;align-items:flex-start;border-top:1px solid #edf0f5;padding:10px 0;font-size:13px}
 .manual-question input{margin-top:3px;flex-shrink:0;width:auto}
 .rule-row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.modal{position:fixed;inset:0;z-index:1100;background:rgba(15,27,45,.62);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+.modal-card{width:min(760px,100%);max-height:94vh;overflow:auto;background:#fff;border:1px solid #dbe3ee;border-radius:14px;padding:22px;box-shadow:0 18px 60px rgba(0,0,0,.25)}
+.bucket{border:1px solid #e1e7ef;border-radius:10px;padding:14px;margin:12px 0;max-height:300px;overflow:auto}
 footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
 @media(max-width:650px){
  .grid{grid-template-columns:1fr}
@@ -81,34 +84,6 @@ footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
  .distribution-table{font-size:12px}
  .distribution-table th,.distribution-table td{padding:6px}
 }
-
-/* Placement manager: compact, step-based layout */
-.manager-heading{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin:8px 0 22px}
-.manager-heading h1{font-size:30px;margin-bottom:5px}
-.test-list-panel{padding:22px}
-.step-label{font-size:11px;font-weight:700;letter-spacing:1px;color:#71839a;background:#f1f5f9;padding:7px 10px;border-radius:20px}
-.modal-overlay:not(.hidden){position:fixed;inset:0;z-index:1100;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(15,27,45,.58);overflow:auto}
-.modal-card{width:min(680px,100%);max-height:calc(100vh - 36px);overflow:auto;background:#fff;border:1px solid #dce4ef;border-radius:16px;padding:25px;box-shadow:0 22px 70px rgba(15,27,45,.22)}
-.selected-test-banner{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;background:#edf3fa;border:1px solid #dce6f1;border-radius:13px;padding:18px 20px;margin:0 0 18px}
-.selected-test-banner h2{margin:0 0 5px;font-size:21px;color:#1b3555}
-.selected-test-banner p{margin:0}
-.workflow-panel{padding:22px;margin-bottom:16px}
-.step-heading{display:flex;align-items:flex-start;gap:13px;margin-bottom:16px}
-.step-heading h2{margin:1px 0 5px}
-.step-heading p{margin:0}
-.step-number{width:32px;height:32px;flex:0 0 32px;display:grid;place-items:center;border-radius:50%;background:#e8eff8;color:#244b7a;font-weight:700}
-.test-picker{max-width:380px;margin:10px 0 14px}
-.test-picker label{margin-top:0}
-#selectedTestWorkspace .distribution-table{min-width:560px}
-#selectedTestWorkspace .bucket{overflow-x:auto}
-#testList .list-item{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px;margin:10px 0}
-#testList .list-item>strong{font-size:15px;flex:1 1 220px;color:#1d3553}
-#testList .list-item>p{flex:1 1 200px;margin:0}
-#testList .list-item .tag{margin:0}
-#testList .list-item .actions{margin:0}
-#testList .list-item .actions button{padding:9px 12px}
-@media(max-width:650px){.manager-heading{align-items:stretch}.manager-heading>button{width:100%}.modal-card{padding:17px}.selected-test-banner{padding:15px}.workflow-panel{padding:16px}#testList .list-item{align-items:flex-start}}
-
 </style>
 </head>
 <body>
@@ -258,81 +233,74 @@ footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
   </section>
   </section>
 
-  <section id="testsWorkspace" class="hidden">
-   <button id="backFromTests" class="back-button">← Back to Skill Options</button>
-   <div class="manager-heading">
-    <div>
-     <div class="eyebrow">Placement assessment manager</div>
-     <h1 id="testsSkillTitle">Reading</h1>
-     <p class="muted">Manage your placement tests in a few clear steps.</p>
-    </div>
-    <button type="button" id="showCreateTestButton">+ Create New Test</button>
-   </div>
-
-   <section class="panel test-list-panel">
+   <section id="templateWorkspace" class="hidden">
+    <button id="backFromTemplates" class="back-button">← Back to Skill Options</button>
     <div class="section-heading">
-     <div><h2>Your Placement Tests</h2><p class="muted">Choose a test to configure, generate or publish it.</p></div>
-     <span class="step-label">TEST LIBRARY</span>
+     <div><div class="eyebrow">Placement Templates</div><h1 id="templateSkillTitle">Reading Templates</h1><p class="muted">Build reusable templates, generate immutable paper snapshots, publish and assign them.</p></div>
+     <button id="newTemplateButton">+ Create Template</button>
     </div>
-    <div id="testList" class="muted">Loading tests...</div>
-   </section>
-
-   <section id="createTestPanel" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="createTestHeading">
-    <div class="modal-card">
-     <div class="section-heading">
-      <div><div class="eyebrow">New assessment</div><h2 id="createTestHeading">Create a Placement Test</h2></div>
-      <button type="button" id="closeCreateTestButton" class="secondary">Close</button>
-     </div>
-     <div class="grid">
-      <div><label for="testTitle">Test Title</label><input id="testTitle" placeholder="e.g. Reading Placement Test"></div>
-      <div><label for="testDuration">Duration (minutes)</label><input id="testDuration" type="number" min="1" value="45"></div>
-      <div><label for="testTotalQuestions">Total Number of Questions</label><input id="testTotalQuestions" type="number" min="1" step="1" value="30"></div>
-     </div>
-     <label for="testDescription">Description (optional)</label>
-     <textarea id="testDescription" placeholder="Instructions or information about this assessment..."></textarea>
-     <p class="small-note">Total marks are calculated automatically from the questions selected for the generated paper.</p>
-     <div class="actions"><button id="createTestButton">Create Test</button></div>
+    <div class="panel">
+     <div class="section-heading"><h2>Placement Templates</h2><button class="secondary" id="refreshTemplatesButton">Refresh</button></div>
+     <div id="templateList" class="muted">Loading templates...</div>
     </div>
-   </section>
-
-   <section id="selectedTestWorkspace" class="hidden">
-    <div class="selected-test-banner">
-     <div><div class="eyebrow">Selected placement test</div><h2 id="selectedTestTitle">Configure your test</h2><p class="muted">Complete the steps below in order. You can return to the test list at any time.</p></div>
-     <button type="button" id="closeTestConfigurationButton" class="secondary">← Back to Tests</button>
-    </div>
-
-    <section class="panel workflow-panel">
-     <div class="step-heading"><span class="step-number">1</span><div><h2>Question Distribution</h2><p class="muted">Set the number of questions for each CEFR level, difficulty and question type.</p></div></div>
-     <div class="test-picker"><label for="ruleTest">Placement Test</label><select id="ruleTest"></select></div>
-     <div id="distributionSummary" class="summary-grid">
-      <div class="summary-box"><strong id="easyTotal">0</strong><span>Easy questions</span></div>
-      <div class="summary-box"><strong id="moderateTotal">0</strong><span>Moderate questions</span></div>
-      <div class="summary-box"><strong id="hardTotal">0</strong><span>Hard questions</span></div>
-      <div class="summary-box"><strong id="distributionTotal">0</strong><span>Distributed questions</span></div>
+    <div id="templateEditor" class="hidden">
+     <div class="panel">
+      <div class="section-heading"><div><div class="eyebrow">Template setup</div><h2 id="editorTitle">Create Template</h2></div><button class="secondary" id="closeEditorButton">Close</button></div>
+      <input type="hidden" id="templateId">
+      <div class="grid">
+       <div><label for="tplTitle">Template Title</label><input id="tplTitle" maxlength="180"></div>
+       <div><label for="tplDuration">Duration (minutes)</label><input id="tplDuration" type="number" min="1" value="45"></div>
+       <div><label for="tplQuestions">Total Questions</label><input id="tplQuestions" type="number" min="1" step="1" value="30"></div>
+       <div><label for="tplMarks">Target Total Marks (optional)</label><input id="tplMarks" type="number" min="0" step="0.5" value="0"></div>
+       <div><label for="tplMode">Selection Mode</label><select id="tplMode"><option value="random">Random selection using rules</option><option value="manual">Manual question selection</option></select></div>
+       <div><label for="tplActive">Template Status</label><select id="tplActive"><option value="true">Active</option><option value="false">Inactive</option></select></div>
+      </div>
+      <label for="tplDescription">Description</label><textarea id="tplDescription"></textarea>
+      <div class="actions"><button id="saveTemplateButton">Save Template Details</button><button class="secondary" id="archiveTemplateButton">Archive Template</button></div>
+      <p class="small-note">A template becomes locked for structural edits after its first paper is generated. Generated papers retain their own snapshots.</p>
      </div>
-     <div id="distributionTableWrap" class="muted">Select a test to configure its distribution.</div>
-     <div class="actions"><button id="saveDistributionButton">Validate Distribution</button></div>
-     <p class="small-note">CEFR is the only level classification used for placement-test distribution and question selection.</p>
-    </section>
-
-    <section class="panel workflow-panel">
-     <div class="step-heading"><span class="step-number">2</span><div><h2>Generate the Question Paper</h2><p class="muted">Choose random selection or select the exact questions manually.</p></div></div>
-     <div class="grid"><div><label for="selectionMode">Selection Method</label><select id="selectionMode"><option value="random">Random Selection</option><option value="manual">Manual Selection</option></select></div></div>
-     <div id="manualSelectionArea" class="hidden"><hr><h3>Choose Questions Manually</h3><p class="muted">Select exactly the required number of questions in every CEFR/difficulty/type group.</p><div id="manualQuestionLists"></div></div>
-     <div class="actions"><button id="loadManualQuestionsButton" class="secondary">Load Manual Selection</button><button id="generatePaperButton">Generate Question Paper</button></div>
-     <div id="generationResult" class="message"></div>
-    </section>
-
-    <section class="panel workflow-panel">
-     <div class="step-heading"><span class="step-number">3</span><div><h2>Generated Rules & Publishing</h2><p class="muted">Review the generated CEFR rules, then publish the completed test from the test list.</p></div></div>
-     <div id="rulesList" class="muted">Generate the question paper to view its rules.</div>
-    </section>
-   </section>
-  </section>
- </div>
+     <div id="templateBuild" class="hidden">
+      <div class="panel">
+       <div class="section-heading"><div><div class="eyebrow">Step 1</div><h2>Build the question selection</h2></div><span class="tag" id="templateModeBadge"></span></div>
+       <div id="manualBuilder" class="hidden">
+        <label for="bankQuestionPicker">Active bank questions</label><select id="bankQuestionPicker"></select>
+        <div class="actions"><button id="addTemplateQuestionButton">Add Selected Question</button><button class="secondary" id="refreshBankPickerButton">Refresh Bank Questions</button></div>
+        <div id="selectedQuestions" class="muted">No questions selected.</div>
+       </div>
+       <div id="randomBuilder" class="hidden">
+        <h3>Distribution Rules</h3>
+        <div class="grid">
+         <div><label for="ruleLevel">Assessment Level</label><select id="ruleLevel"></select></div>
+         <div><label for="ruleDifficulty">Difficulty</label><select id="ruleDifficulty"><option value="easy">Easy</option><option value="moderate">Moderate</option><option value="hard">Hard</option></select></div>
+         <div><label for="ruleType">Question Type</label><select id="ruleType"></select></div>
+         <div><label for="ruleCount">Number of Questions</label><input id="ruleCount" type="number" min="1" step="1" value="1"></div>
+        </div>
+        <div class="actions"><button id="addRuleButton">Add Rule</button></div>
+        <div id="rulesEditorList" class="muted">No rules configured.</div>
+       </div>
+       <div class="actions"><button id="generatePaperButton">Generate Paper</button><button class="secondary" id="refreshTemplateDetailsButton">Refresh Template Details</button></div>
+       <div id="buildMessage" class="message" style="display:none"></div>
+      </div>
+      <div class="panel">
+       <div class="section-heading"><div><div class="eyebrow">Step 2</div><h2>Generated Papers</h2></div><button class="secondary" id="refreshPapersButton">Refresh Papers</button></div>
+       <div id="paperList" class="muted">Select a template to view generated papers.</div>
+      </div>
+     </div>
+    </div>
+   </section> </div>
 </main>
 
 <footer>© 2026 IGCSE English Hub — All Rights Reserved</footer>
+
+
+<div id="assignModal" class="modal hidden"><div class="modal-card">
+ <div class="section-heading"><div><div class="eyebrow">Paper assignment</div><h2 id="assignTitle">Assign Paper</h2></div><button class="secondary" id="closeAssignModal">Close</button></div>
+ <p class="muted">Select one or more students. Existing revoked assignments will be reactivated by the database function.</p>
+ <input id="studentSearch" placeholder="Search students by name, username, email or grade">
+ <div id="studentChoices" class="bucket">Loading students...</div>
+ <label for="assignNotes">Notes (optional)</label><textarea id="assignNotes"></textarea>
+ <div class="actions"><button id="confirmAssignButton">Assign to Selected Students</button></div>
+</div></div>
 
 <script>
 const SUPABASE_URL = "https://knazqfrjzgkqavnhzjwq.supabase.co";
@@ -347,12 +315,10 @@ let assessmentLevels = [];
 let questionTypes = [];
 let materials = [];
 let tests = [];
+let templates = [], papers = [], students = [], bankQuestions = [];
+let activeTemplate = null, activePaperId = null;
 let optionCounter = 0;
 let selectedSkillId = null;
-let distribution = [];
-let availability = {};
-let manualSelections = {};
-let manualSelectionLoadedFor = null;
 
 function showMessage(message,type="success"){
  const box=$("message");
@@ -371,17 +337,6 @@ function setStatus(message,type="info"){
  $("status").className="message "+type;
  $("status").style.display="block";
 }
-function showGeneration(message,type="info"){
- const box=$("generationResult");
- box.textContent=message;
- box.className="message "+type;
- box.style.display="block";
-}
-function clearGeneration(){
- $("generationResult").textContent="";
- $("generationResult").className="message";
- $("generationResult").style.display="none";
-}
 function fillSelect(select,items,placeholder="Select..."){
  select.replaceChildren();
  const first=document.createElement("option");
@@ -390,7 +345,7 @@ function fillSelect(select,items,placeholder="Select..."){
  select.appendChild(first);
  items.forEach(item=>{
   const option=document.createElement("option");
-  option.value=String(item.id);
+  option.value=String(item.id ?? item.value);
   option.textContent=item.label;
   select.appendChild(option);
  });
@@ -423,11 +378,8 @@ function typeLabel(type){
 function makeDistributionKey(assessmentLevelId,difficulty,type){
  return Number(assessmentLevelId)+"|"+difficulty+"|"+type;
 }
-function currentTest(){
- return tests.find(t=>Number(t.id)===Number($("ruleTest").value));
-}
 function showSection(sectionId){
- ["skillHome","skillOptions","skillWorkspace","testsWorkspace"].forEach(id=>{
+ ["skillHome","skillOptions","skillWorkspace","templateWorkspace"].forEach(id=>{
   $(id).classList.toggle("hidden",id!==sectionId);
  });
  clearMessage();
@@ -514,7 +466,7 @@ async function openSkill(skill){
  selectedSkillId=Number(skill.id);
  $("optionsSkillTitle").textContent=skillLabel(skill);
  $("selectedSkillTitle").textContent=skillLabel(skill);
- $("testsSkillTitle").textContent=skillLabel(skill);
+ $("templateSkillTitle").textContent=skillLabel(skill);
  $("qSkill").value=String(skill.id);
  fillSelect($("qAssessmentLevel"),assessmentLevels.map(l=>({id:l.id,label:assessmentLevelLabel(l)})),"Choose CEFR level");
  try{
@@ -543,32 +495,10 @@ function openQuestionBank(){
  showSection("skillWorkspace");
  loadQuestions();
 }
-function openTestsWorkspace(){
+async function openTemplatesWorkspace(){
  if(!selectedSkillId)return;
- showSection("testsWorkspace");
- $("selectedTestWorkspace").classList.add("hidden");
- $("createTestPanel").classList.add("hidden");
- loadTests();
-}
-function openCreateTest(){
- $("createTestPanel").classList.remove("hidden");
- document.body.classList.add("modal-open");
- $("testTitle").focus();
-}
-function closeCreateTest(){
- $("createTestPanel").classList.add("hidden");
- document.body.classList.remove("modal-open");
- $("showCreateTestButton").focus();
-}
-async function openTestConfiguration(testId){
- const test=tests.find(item=>Number(item.id)===Number(testId));
- if(!test)return;
- $("ruleTest").value=String(test.id);
- $("selectedTestTitle").textContent=test.title;
- $("selectedTestWorkspace").classList.remove("hidden");
- await loadDistribution();
- await loadRules();
- $("selectedTestWorkspace").scrollIntoView({behavior:"smooth",block:"start"});
+ showSection("templateWorkspace");
+ await loadTemplates();
 }
 function showQuestionForm(){
  if(!selectedSkillId)return;
@@ -802,473 +732,107 @@ async function toggleQuestion(question){
  await loadQuestions();
 }
 
-async function createTest(){
- clearMessage();
- const button=$("createTestButton");
- button.disabled=true;
- try{
-  const skillId=Number(selectedSkillId);
-  const title=$("testTitle").value.trim();
-  const duration=Number($("testDuration").value);
-  const totalQuestions=Number($("testTotalQuestions").value);
-  if(!skillId)throw new Error("Choose a skill first.");
-  if(!title)throw new Error("Enter a test title.");
-  if(!Number.isInteger(duration)||duration<=0)throw new Error("Duration must be a positive whole number.");
-  if(!Number.isInteger(totalQuestions)||totalQuestions<=0)throw new Error("Total questions must be a positive whole number.");
-
-  const {data,error}=await db.from("skill_placement_tests")
-   .insert({
-    skill_id:skillId,
-    title,
-    description:$("testDescription").value.trim()||null,
-    duration_minutes:duration,
-    total_questions:totalQuestions,
-    total_marks:0,
-    is_published:false
-   })
-   .select("id,skill_id,title,description,duration_minutes,total_questions,total_marks,is_published,created_at")
-   .single();
-  if(error)throw error;
-
-  $("testTitle").value="";
-  $("testDescription").value="";
-  closeCreateTest();
-  showMessage("Test created as a draft. Configure its distribution and generate the paper.");
-  await loadTests(data.id);
-  await openTestConfiguration(data.id);
- }catch(error){
-  showMessage("Could not create test: "+error.message,"error");
- }finally{
-  button.disabled=false;
- }
+function rpc(name,args={}){
+ return db.rpc(name,args).then(({data,error})=>{if(error)throw error;return data;});
 }
-async function loadTests(preserveTestId=null){
- const list=$("testList");
- if(!selectedSkillId){
-  list.textContent="Choose a skill first.";
-  return;
- }
- list.textContent="Loading tests...";
- const {data,error}=await db.from("skill_placement_tests")
-  .select("id,skill_id,title,description,duration_minutes,total_questions,total_marks,is_published,created_at")
-  .eq("skill_id",selectedSkillId)
-  .order("created_at",{ascending:false});
- if(error){
-  list.textContent="Could not load tests: "+error.message;
-  return;
- }
- tests=data||[];
- const testToRestore=preserveTestId??$("ruleTest").value;
- fillSelect($("ruleTest"),tests.map(t=>({
-  id:t.id,label:t.title+" ("+t.total_questions+" questions)"
- })),"Select placement test");
- if(testToRestore&&tests.some(t=>String(t.id)===String(testToRestore))){
-  $("ruleTest").value=String(testToRestore);
- }
- $("distributionTableWrap").textContent="Select a test to configure its distribution.";
- $("rulesList").textContent="Select a test to view its generated rules.";
- list.replaceChildren();
- if(!tests.length){
-  list.textContent="No placement tests have been created for this skill yet.";
-  return;
- }
- tests.forEach(test=>{
-  const item=document.createElement("div");
-  item.className="list-item";
-  const title=document.createElement("strong");
-  title.textContent=test.title;
-  const details=document.createElement("p");
-  details.textContent=test.duration_minutes+" minutes · "+test.total_questions+" questions · "+Number(test.total_marks||0)+" marks";
-  const state=document.createElement("span");
-  state.className="tag";
-  state.textContent=test.is_published?"Published":"Draft";
-  const actions=document.createElement("div");
-  actions.className="actions";
-  const selectButton=document.createElement("button");
-  selectButton.className="secondary";
-  selectButton.textContent="Configure / Generate";
-  selectButton.onclick=()=>openTestConfiguration(test.id);
-  const publishButton=document.createElement("button");
-  publishButton.textContent=test.is_published?"Unpublish":"Publish";
-  publishButton.className=test.is_published?"danger":"";
-  publishButton.onclick=()=>toggleTest(test);
-  actions.append(selectButton,publishButton);
-  item.append(title,details,state,actions);
-  list.appendChild(item);
+function notify(message,type="success",target="message"){
+ const box=$(target);box.textContent=message;box.className="message "+type;box.style.display="block";
+}
+function clearNotify(target="message"){
+ const box=$(target);box.textContent="";box.className="message";box.style.display="none";
+}
+function levelName(id){
+ const level=assessmentLevels.find(x=>Number(x.id)===Number(id));
+ return level?(level.display_name||level.code||("Level "+id)):("Level "+id);
+}
+function typeName(code){return questionTypes.find(x=>x.code===code)?.name||code;}
+
+async function loadStudents(){
+ const {data,error}=await db.from("students").select("id,student_name,username,email,grade").order("student_name").limit(2000);
+ if(error)throw error;students=data||[];
+}
+async function loadTemplates(){
+ templates=await rpc("get_teacher_skill_placement_templates",{});
+ templates=(templates||[]).filter(x=>Number(x.skill_id)===Number(selectedSkillId));
+ renderTemplates();
+}
+function renderTemplates(){
+ const list=$("templateList");list.replaceChildren();
+ if(!templates.length){list.textContent="No templates have been created for this skill.";return;}
+ templates.forEach(t=>{
+  const item=document.createElement("div");item.className="list-item";
+  const title=document.createElement("strong");title.textContent=t.title;
+  const p=document.createElement("p");p.textContent=[t.duration_minutes+" min",t.total_questions+" questions",t.total_marks+" target marks",t.selection_mode,(t.bank_questions_count||0)+" selected questions",(t.distribution_rules_count||0)+" rules",(t.generated_papers_count||0)+" generated papers"].join(" · ");
+  const state=document.createElement("span");state.className="tag";state.textContent=t.is_archived?"Archived":t.is_active?"Active":"Inactive";
+  const edit=document.createElement("button");edit.textContent="Open / Configure";edit.onclick=()=>openTemplate(t.template_id);
+  item.append(title,p,state,edit);list.append(item);
  });
 }
-
-function getDistributionFromUI(){
- const rows=[];
- document.querySelectorAll("[data-dist-input]").forEach(input=>{
-  const count=Number(input.value||0);
-  if(count>0){
-   rows.push({
-    assessment_level_id:Number(input.dataset.assessmentLevelId),
-    difficulty:input.dataset.difficulty,
-    question_type:input.dataset.type,
-    question_count:count
-   });
-  }
+function resetTemplateForm(){
+ activeTemplate=null;$("templateId").value="";$("tplTitle").value="";$("tplDuration").value="45";$("tplQuestions").value="30";$("tplMarks").value="0";$("tplMode").value="random";$("tplActive").value="true";$("tplDescription").value="";
+ $("archiveTemplateButton").classList.add("hidden");$("templateBuild").classList.add("hidden");$("editorTitle").textContent="Create Template";
+}
+function openNewTemplate(){resetTemplateForm();$("templateEditor").classList.remove("hidden");$("tplTitle").focus();}
+async function openTemplate(id){
+ activeTemplate=templates.find(x=>Number(x.template_id)===Number(id));if(!activeTemplate)return;
+ $("templateId").value=activeTemplate.template_id;$("tplTitle").value=activeTemplate.title||"";$("tplDuration").value=activeTemplate.duration_minutes||45;$("tplQuestions").value=activeTemplate.total_questions||30;$("tplMarks").value=activeTemplate.total_marks||0;$("tplMode").value=activeTemplate.selection_mode;$("tplActive").value=String(activeTemplate.is_active);$("tplDescription").value=activeTemplate.description||"";
+ $("editorTitle").textContent="Edit Template";$("archiveTemplateButton").classList.toggle("hidden",activeTemplate.is_archived);$("templateEditor").classList.remove("hidden");$("templateBuild").classList.remove("hidden");$("templateModeBadge").textContent=activeTemplate.selection_mode==="manual"?"Manual selection":"Random rules";
+ const locked=Number(activeTemplate.generated_papers_count||0)>0;$("saveTemplateButton").disabled=locked;$("addTemplateQuestionButton").disabled=locked;$("addRuleButton").disabled=locked;
+ $("manualBuilder").classList.toggle("hidden",activeTemplate.selection_mode!=="manual");$("randomBuilder").classList.toggle("hidden",activeTemplate.selection_mode!=="random");
+ await loadTemplateQuestions();await loadTemplateRules();if(activeTemplate.selection_mode==="manual")await refreshBankPicker();await loadPapers();
+}
+async function saveTemplate(){
+ const title=$("tplTitle").value.trim(),duration=Number($("tplDuration").value),total=Number($("tplQuestions").value),marks=Number($("tplMarks").value),mode=$("tplMode").value;
+ if(!title||!Number.isInteger(duration)||duration<=0||!Number.isInteger(total)||total<=0||marks<0)return notify("Enter a title, positive duration and question count, and non-negative marks.","error");
+ const args={p_skill_id:selectedSkillId,p_title:title,p_description:$("tplDescription").value.trim()||null,p_duration_minutes:duration,p_total_questions:total,p_total_marks:marks,p_selection_mode:mode,p_configuration:{}};
+ try{
+  if(activeTemplate){await rpc("teacher_update_skill_placement_template",{p_template_id:activeTemplate.template_id,...args});if(Boolean(activeTemplate.is_active)!==($("tplActive").value==="true")){await rpc("teacher_set_skill_placement_template_status",{p_template_id:activeTemplate.template_id,p_is_active:$("tplActive").value==="true"});}notify("Template details updated.");}
+  else{const id=await rpc("teacher_create_skill_placement_template",args);notify("Template created. Add its questions or rules next.");await loadTemplates();await openTemplate(id);}
+  await loadTemplates();if(activeTemplate)await openTemplate(activeTemplate.template_id);
+ }catch(e){notify("Could not save template: "+e.message,"error");}
+}
+async function loadTemplateQuestions(){
+ const locked=Number(activeTemplate.generated_papers_count||0)>0;
+ const rows=await rpc("get_teacher_skill_placement_template_questions",{p_template_id:activeTemplate.template_id});
+ const box=$("selectedQuestions");box.replaceChildren();if(!rows?.length){box.textContent="No questions selected yet.";return;}
+ rows.forEach((q,i)=>{
+  const item=document.createElement("div");item.className="list-item rule-row";const text=document.createElement("div");const strong=document.createElement("strong");strong.textContent=(i+1)+". "+q.question_text;const p=document.createElement("p");p.textContent=[levelName(q.assessment_level_id),typeName(q.question_type),q.difficulty,q.marks+" marks"].join(" · ");text.append(strong,p);
+  const actions=document.createElement("div");const up=document.createElement("button");up.className="secondary";up.textContent="↑";up.disabled=locked||i===0;up.onclick=()=>reorderQuestion(rows,i,-1);const down=document.createElement("button");down.className="secondary";down.textContent="↓";down.disabled=locked||i===rows.length-1;down.onclick=()=>reorderQuestion(rows,i,1);const del=document.createElement("button");del.className="danger";del.textContent="Remove";del.disabled=locked;del.onclick=()=>removeTemplateQuestion(q.bank_question_id);actions.append(up,down,del);item.append(text,actions);box.append(item);
  });
- return rows;
 }
-function updateDistributionSummary(){
- const rows=getDistributionFromUI();
- const totals={easy:0,moderate:0,hard:0};
- rows.forEach(row=>totals[row.difficulty]+=row.question_count);
- $("easyTotal").textContent=totals.easy;
- $("moderateTotal").textContent=totals.moderate;
- $("hardTotal").textContent=totals.hard;
- $("distributionTotal").textContent=rows.reduce((sum,row)=>sum+row.question_count,0);
+async function refreshBankPicker(){
+ const data=await rpc("get_teacher_skill_placement_question_bank",{p_skill_id:selectedSkillId,p_assessment_level_id:null,p_difficulty:null,p_question_type:null,p_include_inactive:false});bankQuestions=data||[];
+ const used=new Set((await rpc("get_teacher_skill_placement_template_questions",{p_template_id:activeTemplate.template_id})||[]).map(x=>Number(x.bank_question_id)));
+ fillSelect($("bankQuestionPicker"),bankQuestions.filter(q=>q.is_active&&!used.has(Number(q.id))).map(q=>({value:q.id,label:"#"+q.id+" · "+String(q.question_text).slice(0,120)})),"Choose an active bank question");
 }
-async function loadAvailability(){
- availability={};
- const tasks=[];
- for(const assessmentLevel of assessmentLevels){
-  for(const difficulty of ["easy","moderate","hard"]){
-   for(const type of questionTypes){
-    tasks.push((async()=>{
-     const {count,error}=await db.from("skill_placement_question_bank")
-      .select("id",{count:"exact",head:true})
-      .eq("skill_id",selectedSkillId)
-      .eq("is_active",true)
-      .eq("assessment_level_id",assessmentLevel.id)
-      .eq("difficulty",difficulty)
-      .eq("question_type",type.code);
-     if(error)throw error;
-     availability[makeDistributionKey(assessmentLevel.id,difficulty,type.code)]=count||0;
-    })());
-   }
-  }
- }
- await Promise.all(tasks);
+async function addTemplateQuestion(){const id=Number($("bankQuestionPicker").value);if(!id)return notify("Choose a bank question first.","error","buildMessage");try{await rpc("teacher_add_question_to_placement_template",{p_template_id:activeTemplate.template_id,p_bank_question_id:id,p_sort_order:null});await loadTemplateQuestions();await refreshBankPicker();notify("Question added to template.","success","buildMessage");}catch(e){notify("Could not add question: "+e.message,"error","buildMessage");}}
+async function removeTemplateQuestion(id){if(!confirm("Remove this question from the template?"))return;try{await rpc("teacher_remove_question_from_placement_template",{p_template_id:activeTemplate.template_id,p_bank_question_id:id});await loadTemplateQuestions();await refreshBankPicker();}catch(e){notify("Could not remove question: "+e.message,"error","buildMessage");}}
+async function reorderQuestion(rows,index,delta){const reordered=[...rows];const [item]=reordered.splice(index,1);reordered.splice(index+delta,0,item);try{await rpc("teacher_reorder_placement_template_questions",{p_template_id:activeTemplate.template_id,p_question_ids:reordered.map(x=>Number(x.template_question_id))});await loadTemplateQuestions();}catch(e){notify("Could not reorder questions: "+e.message,"error","buildMessage");}}
+async function loadTemplateRules(){
+ const rules=activeTemplate.distribution_rules||[];const box=$("rulesEditorList");box.replaceChildren();if(!rules.length){box.textContent="No rules configured.";return;}
+ rules.forEach(r=>{const item=document.createElement("div");item.className="list-item rule-row";const text=document.createElement("div");const strong=document.createElement("strong");strong.textContent=levelName(r.assessment_level_id)+" · "+typeName(r.question_type);const p=document.createElement("p");p.textContent=r.difficulty+" · "+r.question_count+" questions";text.append(strong,p);const actions=document.createElement("div");const locked=Number(activeTemplate.generated_papers_count||0)>0;const edit=document.createElement("button");edit.disabled=locked;edit.className="secondary";edit.textContent="Edit";edit.onclick=()=>editRule(r);const remove=document.createElement("button");remove.className="danger";remove.disabled=locked;remove.textContent="Remove";remove.onclick=()=>removeRule(r.id);actions.append(edit,remove);item.append(text,actions);box.append(item);});
 }
-async function loadDistribution(){
- clearGeneration();
- manualSelections={};
- manualSelectionLoadedFor=null;
- $("manualSelectionArea").classList.add("hidden");
- const test=currentTest();
- if(!test){
-  $("distributionTableWrap").textContent="Select a test to configure its distribution.";
-  return;
- }
- $("distributionTableWrap").textContent="Checking available questions...";
- try{
-  await loadAvailability();
-  const wrap=$("distributionTableWrap");
-  wrap.replaceChildren();
-  assessmentLevels.forEach(assessmentLevel=>{
-   const details=document.createElement("details");
-   details.className="bucket";
-   details.open=false;
-   const summary=document.createElement("summary");
-   summary.style.cursor="pointer";
-   summary.style.fontWeight="bold";
-   summary.textContent=assessmentLevelLabel(assessmentLevel);
-   details.appendChild(summary);
-
-   const table=document.createElement("table");
-   table.className="distribution-table";
-   const thead=document.createElement("thead");
-   thead.innerHTML="<tr><th>Question Type</th><th>Easy</th><th>Moderate</th><th>Hard</th></tr>";
-   table.appendChild(thead);
-   const tbody=document.createElement("tbody");
-   questionTypes.forEach(type=>{
-    const tr=document.createElement("tr");
-    const name=document.createElement("td");
-    name.textContent=type.name;
-    tr.appendChild(name);
-    ["easy","moderate","hard"].forEach(difficulty=>{
-     const td=document.createElement("td");
-     const input=document.createElement("input");
-     input.type="number";
-     input.min="0";
-     input.step="1";
-     input.value="0";
-     input.dataset.distInput="true";
-     input.dataset.assessmentLevelId=String(assessmentLevel.id);
-     input.dataset.difficulty=difficulty;
-     input.dataset.type=type.code;
-     input.setAttribute("aria-label",assessmentLevelLabel(assessmentLevel)+" "+type.name+" "+difficulty+" question count");
-     input.addEventListener("input",()=>{
-      updateDistributionSummary();
-      manualSelectionLoadedFor=null;
-     });
-     const note=document.createElement("span");
-     note.className="availability";
-     note.textContent=(availability[makeDistributionKey(assessmentLevel.id,difficulty,type.code)]||0)+" available";
-     td.append(input,note);
-     tr.appendChild(td);
-    });
-    tbody.appendChild(tr);
-   });
-   table.appendChild(tbody);
-   details.appendChild(table);
-   wrap.appendChild(details);
-  });
-  const note=document.createElement("p");
-  note.className="small-note";
-  note.textContent="Enter the required number for each CEFR × difficulty × question type group. A zero means that no questions will be selected from that group.";
-  wrap.appendChild(note);
-  updateDistributionSummary();
- }catch(error){
-  $("distributionTableWrap").textContent="Could not check question availability: "+error.message;
- }
-}
-function validateDistribution(){
- const test=currentTest();
- if(!test)throw new Error("Select a placement test.");
- const rows=getDistributionFromUI();
- if(!rows.length)throw new Error("Enter at least one question in the distribution.");
- const allInputs=[...document.querySelectorAll("[data-dist-input]")];
- if(allInputs.some(input=>!Number.isInteger(Number(input.value||0))||Number(input.value||0)<0)){
-  throw new Error("All distribution counts must be zero or a positive whole number.");
- }
- const total=rows.reduce((sum,row)=>sum+row.question_count,0);
- if(total!==Number(test.total_questions)){
-  throw new Error("The distribution contains "+total+" questions, but this test requires "+test.total_questions+".");
- }
- for(const row of rows){
-  const available=availability[makeDistributionKey(row.assessment_level_id,row.difficulty,row.question_type)]||0;
-  if(row.question_count>available){
-   const cefr=assessmentLevels.find(l=>Number(l.id)===Number(row.assessment_level_id));
-   throw new Error("Not enough active "+assessmentLevelLabel(cefr||{id:row.assessment_level_id})+" "+row.difficulty+" questions for "+typeLabel(row.question_type)+". Available: "+available+", required: "+row.question_count+".");
-  }
- }
- return rows;
-}
-function validateDistributionAction(){
- clearMessage();
- try{
-  distribution=validateDistribution();
-  showMessage("Distribution is valid. You can now generate the paper.");
- }catch(error){
-  showMessage(error.message,"error");
- }
-}
-async function loadManualQuestions(){
- clearMessage();
- clearGeneration();
- const button=$("loadManualQuestionsButton");
- button.disabled=true;
- try{
-  distribution=validateDistribution();
-  manualSelections={};
-  $("manualQuestionLists").replaceChildren();
-  $("manualSelectionArea").classList.remove("hidden");
-  for(const row of distribution){
-   const key=makeDistributionKey(row.assessment_level_id,row.difficulty,row.question_type);
-   const {data,error}=await db.from("skill_placement_question_bank")
-    .select("id,question_text,question_type,difficulty,marks,assessment_level_id,topic")
-    .eq("skill_id",selectedSkillId)
-    .eq("is_active",true)
-    .eq("assessment_level_id",row.assessment_level_id)
-    .eq("difficulty",row.difficulty)
-    .eq("question_type",row.question_type)
-    .order("id")
-    .limit(1000);
-   if(error)throw error;
-   const group=document.createElement("div");
-   group.className="bucket";
-   const cefr=assessmentLevels.find(l=>Number(l.id)===Number(row.assessment_level_id));
-   const heading=document.createElement("h3");
-   heading.textContent=assessmentLevelLabel(cefr||{id:row.assessment_level_id})+" · "+row.difficulty.toUpperCase()+" · "+typeLabel(row.question_type);
-   const instruction=document.createElement("p");
-   instruction.className="muted";
-   instruction.textContent="Select exactly "+row.question_count+" question(s).";
-   const counter=document.createElement("p");
-   counter.className="small-note";
-   counter.textContent="0 / "+row.question_count+" selected";
-   const choices=document.createElement("div");
-   (data||[]).forEach(question=>{
-    const label=document.createElement("label");
-    label.className="manual-question";
-    const checkbox=document.createElement("input");
-    checkbox.type="checkbox";
-    checkbox.value=String(question.id);
-    checkbox.addEventListener("change",()=>{
-     const checked=[...choices.querySelectorAll("input:checked")];
-     if(checked.length>row.question_count){
-      checkbox.checked=false;
-      showMessage("You can select only "+row.question_count+" questions in this group.","error");
-     }
-     const selected=[...choices.querySelectorAll("input:checked")].map(x=>Number(x.value));
-     manualSelections[key]=selected;
-     counter.textContent=selected.length+" / "+row.question_count+" selected";
-    });
-    const text=document.createElement("span");
-    text.textContent="#"+question.id+" · "+question.question_text+" · "+assessmentLevelLabel(cefr||{id:row.assessment_level_id})+" · "+question.marks+" marks";
-    label.append(checkbox,text);
-    choices.appendChild(label);
-   });
-   if(!data?.length){
-    const empty=document.createElement("p");
-    empty.className="muted";
-    empty.textContent="No matching questions are available.";
-    choices.appendChild(empty);
-   }
-   group.append(heading,instruction,counter,choices);
-   $("manualQuestionLists").appendChild(group);
-  }
-  manualSelectionLoadedFor=JSON.stringify(distribution);
-  showMessage("Manual selection loaded. Select the required number of questions in every group.");
- }catch(error){
-  showMessage("Could not load manual selection: "+error.message,"error");
- }finally{
-  button.disabled=false;
- }
-}
-function getManualQuestionIds(){
- if(manualSelectionLoadedFor!==JSON.stringify(distribution)){
-  throw new Error("The distribution has changed. Load Manual Selection again before generating.");
- }
- const ids=[];
- for(const row of distribution){
-  const key=makeDistributionKey(row.assessment_level_id,row.difficulty,row.question_type);
-  const selected=manualSelections[key]||[];
-  if(selected.length!==row.question_count){
-   const cefr=assessmentLevels.find(l=>Number(l.id)===Number(row.assessment_level_id));
-   throw new Error("Select exactly "+row.question_count+" questions for "+assessmentLevelLabel(cefr||{id:row.assessment_level_id})+" · "+row.difficulty+" · "+typeLabel(row.question_type)+".");
-  }
-  ids.push(...selected);
- }
- if(new Set(ids).size!==ids.length)throw new Error("A question has been selected more than once.");
- return ids;
-}
+async function addRule(){const level=Number($("ruleLevel").value),count=Number($("ruleCount").value),difficulty=$("ruleDifficulty").value,type=$("ruleType").value;if(!level||!type||!Number.isInteger(count)||count<=0)return notify("Complete all rule fields with a positive question count.","error","buildMessage");try{await rpc("teacher_add_placement_template_rule",{p_template_id:activeTemplate.template_id,p_assessment_level_id:level,p_difficulty:difficulty,p_question_type:type,p_question_count:count});await loadTemplates();activeTemplate=templates.find(x=>Number(x.template_id)===Number(activeTemplate.template_id));await loadTemplateRules();notify("Distribution rule added.","success","buildMessage");}catch(e){notify("Could not add rule: "+e.message,"error","buildMessage");}}
+async function editRule(r){const value=prompt("Enter the new question count for this rule:",String(r.question_count));if(value===null)return;const count=Number(value);if(!Number.isInteger(count)||count<=0)return notify("Enter a positive whole number.","error","buildMessage");try{await rpc("teacher_update_placement_template_rule",{p_rule_id:r.id,p_assessment_level_id:r.assessment_level_id,p_difficulty:r.difficulty,p_question_type:r.question_type,p_question_count:count});await loadTemplates();activeTemplate=templates.find(x=>Number(x.template_id)===Number(activeTemplate.template_id));await loadTemplateRules();}catch(e){notify("Could not update rule: "+e.message,"error","buildMessage");}}
+async function removeRule(id){if(!confirm("Remove this distribution rule?"))return;try{await rpc("teacher_remove_placement_template_rule",{p_rule_id:id});await loadTemplates();activeTemplate=templates.find(x=>Number(x.template_id)===Number(activeTemplate.template_id));await loadTemplateRules();}catch(e){notify("Could not remove rule: "+e.message,"error","buildMessage");}}
 async function generatePaper(){
- clearMessage();
- clearGeneration();
- const button=$("generatePaperButton");
- button.disabled=true;
- try{
-  distribution=validateDistribution();
-  const mode=$("selectionMode").value;
-  const selectedIds=mode==="manual"?getManualQuestionIds():null;
-  const test=currentTest();
-  if(!test)throw new Error("Select a test.");
-  if(test.is_published)throw new Error("Unpublish the test before regenerating its paper.");
-  const confirmed=confirm(
-   "Generate the question paper for \""+test.title+"\"?\n\n"+
-   "Questions: "+test.total_questions+"\n"+
-   "Selection: "+mode+"\n\n"+
-   "The existing draft paper, if any, will be replaced."
-  );
-  if(!confirmed)return;
-
-  showGeneration("Generating the paper and saving question and material snapshots...","info");
-  const {data,error}=await db.rpc("generate_skill_placement_test_paper",{
-   p_test_id:Number(test.id),
-   p_distribution:distribution,
-   p_selection_mode:mode,
-   p_selected_question_ids:selectedIds
-  });
-  if(error)throw error;
-  if(!data?.success)throw new Error("The database did not confirm successful generation.");
-  showGeneration(
-   "Paper generated successfully. "+data.questions_generated+
-   " questions · "+data.total_marks+" total marks · "+data.selection_mode+" selection.",
-   "success"
-  );
-  await loadTests(test.id);
-  await loadRules();
- }catch(error){
-  showGeneration("Could not generate the paper: "+error.message,"error");
- }finally{
-  button.disabled=false;
- }
+ clearNotify("buildMessage");try{
+  const templateId=Number(activeTemplate?.template_id);if(!templateId)throw new Error("Open a template first.");
+  await loadTemplates();activeTemplate=templates.find(x=>Number(x.template_id)===templateId);if(!activeTemplate)throw new Error("Template could not be reloaded.");
+  const sum=(activeTemplate.distribution_rules||[]).reduce((n,r)=>n+Number(r.question_count||0),0);
+  if(activeTemplate.selection_mode==="random"&&sum!==Number(activeTemplate.total_questions))throw new Error("Random rule counts must add up to exactly "+activeTemplate.total_questions+". Current total: "+sum+".");
+  if(activeTemplate.selection_mode==="manual"&&Number(activeTemplate.bank_questions_count)!==Number(activeTemplate.total_questions))throw new Error("Select exactly "+activeTemplate.total_questions+" questions. Currently selected: "+activeTemplate.bank_questions_count+".");
+  await rpc("teacher_update_skill_placement_template",{p_template_id:activeTemplate.template_id,p_skill_id:activeTemplate.skill_id,p_title:activeTemplate.title,p_description:activeTemplate.description,p_duration_minutes:activeTemplate.duration_minutes,p_total_questions:activeTemplate.total_questions,p_total_marks:activeTemplate.total_marks,p_selection_mode:activeTemplate.selection_mode,p_configuration:activeTemplate.configuration||{}});
+  const id=await rpc("generate_skill_placement_paper",{p_template_id:activeTemplate.template_id});
+  notify("Paper generated successfully. Paper ID: "+id,"success","buildMessage");await loadTemplates();activeTemplate=templates.find(x=>Number(x.template_id)===templateId);await loadPapers();
+ }catch(e){notify("Could not generate paper: "+e.message,"error","buildMessage");}
 }
-
-async function loadRules(){
- const list=$("rulesList");
- const testId=Number($("ruleTest").value);
- if(!testId){
-  list.textContent="Select a test to view its generated rules.";
-  return;
- }
- list.textContent="Loading generated rules...";
- const {data,error}=await db.from("skill_placement_test_rules")
-  .select("id,test_id,assessment_level_id,difficulty,question_type,question_count")
-  .eq("test_id",testId)
-  .order("assessment_level_id");
- if(error){
-  list.textContent="Could not load generated rules: "+error.message;
-  return;
- }
- list.replaceChildren();
- if(!data?.length){
-  list.textContent="No generated rules yet. Rules are created automatically when the paper is generated.";
-  return;
- }
- const intro=document.createElement("p");
- intro.className="muted";
- intro.textContent="These are read-only records of the CEFR assessment levels represented in the generated paper.";
- list.appendChild(intro);
- data.forEach(rule=>{
-  const assessmentLevel=assessmentLevels.find(l=>Number(l.id)===Number(rule.assessment_level_id));
-  const item=document.createElement("div");
-  item.className="list-item rule-row";
-  const text=document.createElement("div");
-  const title=document.createElement("strong");
-  title.textContent=(assessmentLevel?assessmentLevelLabel(assessmentLevel):"CEFR ID "+rule.assessment_level_id)+" · "+typeLabel(rule.question_type);
-  const details=document.createElement("p");
-  details.textContent=rule.difficulty+" · "+rule.question_count+" questions";
-  text.append(title,details);
-  item.appendChild(text);
-  list.appendChild(item);
- });
- const sum=data.reduce((total,rule)=>total+Number(rule.question_count||0),0);
- const totalLine=document.createElement("p");
- totalLine.className="small-note";
- totalLine.textContent="Total represented by generated rules: "+sum+" questions";
- list.appendChild(totalLine);
-}
-
-async function toggleTest(test){
- const next=!test.is_published;
- if(next){
-  const {count:questionCount,error:questionError}=await db.from("skill_placement_questions")
-   .select("id",{count:"exact",head:true})
-   .eq("test_id",test.id);
-  if(questionError){
-   showMessage("Could not verify generated questions: "+questionError.message,"error");
-   return;
-  }
-  if(Number(questionCount||0)!==Number(test.total_questions)){
-   showMessage("Cannot publish. The generated paper must contain exactly "+test.total_questions+" questions. Current count: "+(questionCount||0)+".","error");
-   return;
-  }
-  const {data:rules,error:rulesError}=await db.from("skill_placement_test_rules")
-   .select("question_count")
-   .eq("test_id",test.id);
-  if(rulesError){
-   showMessage("Could not verify generated rules: "+rulesError.message,"error");
-   return;
-  }
-  const ruleTotal=(rules||[]).reduce((sum,rule)=>sum+Number(rule.question_count||0),0);
-  if(!rules?.length||ruleTotal!==Number(test.total_questions)){
-   showMessage("Cannot publish. Generated CEFR-based rules must exist and add up to exactly "+test.total_questions+" questions. Current rule total: "+ruleTotal+".","error");
-   return;
-  }
-  if(!(Number(test.total_marks)>0)){
-   showMessage("Cannot publish. The generated paper must have a positive total mark value.","error");
-   return;
-  }
-  if(!confirm("Publish this completed placement test?"))return;
- }else{
-  if(!confirm("Unpublish this test?"))return;
- }
- const {error}=await db.from("skill_placement_tests")
-  .update({is_published:next,updated_at:new Date().toISOString()})
-  .eq("id",test.id);
- if(error){
-  showMessage("Could not update test: "+error.message,"error");
-  return;
- }
- showMessage(next?"Test published.":"Test unpublished.");
- await loadTests();
-}
+async function loadPapers(){if(!activeTemplate){$("paperList").textContent="Select a template to view generated papers.";return;}papers=await rpc("get_teacher_skill_placement_generated_papers",{p_template_id:activeTemplate.template_id})||[];renderPapers();}
+function renderPapers(){const box=$("paperList");box.replaceChildren();if(!papers.length){box.textContent="No papers generated for this template yet.";return;}papers.forEach(p=>{const item=document.createElement("div");item.className="list-item";const title=document.createElement("strong");title.textContent=p.title+" · Paper "+p.paper_number;const details=document.createElement("p");details.textContent=[p.total_questions+" questions",p.total_marks+" marks",new Date(p.generated_at).toLocaleString(),p.assigned_students+" active student assignments"].join(" · ");const state=document.createElement("span");state.className="tag";state.textContent=p.status;const actions=document.createElement("div");actions.className="actions";if(p.status==="draft"){const publish=document.createElement("button");publish.textContent="Publish";publish.onclick=()=>publishPaper(p);actions.append(publish);}if(p.status==="published"){const assign=document.createElement("button");assign.textContent="Assign to Students";assign.onclick=()=>openAssign(p);actions.append(assign);}item.append(title,details,state,actions);box.append(item);});}
+async function publishPaper(p){if(!confirm("Publish "+p.title+"? Published papers are available for assignment."))return;try{await rpc("publish_skill_placement_paper",{p_paper_id:p.paper_id});notify("Paper published.");await loadPapers();}catch(e){notify("Could not publish paper: "+e.message,"error");}}
+function openAssign(p){activePaperId=p.paper_id;$("assignTitle").textContent="Assign: "+p.title;$("assignNotes").value="";$("studentSearch").value="";$("assignModal").classList.remove("hidden");renderStudentChoices();}
+function renderStudentChoices(){const q=$("studentSearch").value.trim().toLowerCase();const box=$("studentChoices");box.replaceChildren();const filtered=students.filter(s=>[s.student_name,s.username,s.email,s.grade].some(v=>String(v||"").toLowerCase().includes(q)));if(!filtered.length){box.textContent="No matching students.";return;}filtered.forEach(s=>{const label=document.createElement("label");label.className="manual-question";const cb=document.createElement("input");cb.type="checkbox";cb.value=s.id;cb.className="student-choice";const span=document.createElement("span");span.textContent=[s.student_name||"Unnamed student",s.username,s.grade,s.email].filter(Boolean).join(" · ");label.append(cb,span);box.append(label);});}
+async function assignPaper(){const ids=[...document.querySelectorAll(".student-choice:checked")].map(x=>Number(x.value));if(!ids.length)return notify("Select at least one student.","error");try{const count=await rpc("assign_skill_placement_paper",{p_paper_id:activePaperId,p_student_ids:ids,p_notes:$("assignNotes").value.trim()||null});$("assignModal").classList.add("hidden");notify("Assignment operation completed. Students processed: "+count);await loadPapers();}catch(e){notify("Could not assign paper: "+e.message,"error");}}
 
 async function initialize(){
  $("logoutButton").addEventListener("click",async()=>{
@@ -1283,6 +847,9 @@ async function initialize(){
  if(!allowed)return;
  try{
   await loadSkillsAndLevels();
+  fillSelect($("ruleLevel"),assessmentLevels.map(l=>({id:l.id,label:assessmentLevelLabel(l)})),"Choose assessment level");
+  fillSelect($("ruleType"),questionTypes.map(t=>({id:t.code,label:t.name})),"Choose question type");
+  await loadStudents();
   fillSelect($("qType"),questionTypes.map(t=>({id:t.code,label:t.name})),"Choose question type");
   resetOptions();
   updateQuestionTypeUI();
@@ -1296,9 +863,9 @@ async function initialize(){
 /* Navigation */
 $("backToSkills").addEventListener("click",showSkillHome);
 $("backFromBank").addEventListener("click",()=>showSection("skillOptions"));
-$("backFromTests").addEventListener("click",()=>showSection("skillOptions"));
+$("backFromTemplates").addEventListener("click",()=>showSection("skillOptions"));
 $("openBankButton").addEventListener("click",openQuestionBank);
-$("openPlacementButton").addEventListener("click",openTestsWorkspace);
+$("openPlacementButton").addEventListener("click",openTemplatesWorkspace);
 
 /* Test Bank */
 $("showQuestionFormButton").addEventListener("click",showQuestionForm);
@@ -1314,32 +881,21 @@ $("addOptionButton").addEventListener("click",()=>addOption());
 $("saveQuestionButton").addEventListener("click",saveQuestion);
 $("resetQuestionButton").addEventListener("click",resetQuestionForm);
 
-/* Placement Test */
-$("showCreateTestButton").addEventListener("click",openCreateTest);
-$("closeCreateTestButton").addEventListener("click",closeCreateTest);
-$("closeTestConfigurationButton").addEventListener("click",()=>{
- $("selectedTestWorkspace").classList.add("hidden");
- window.scrollTo({top:0,behavior:"smooth"});
-});
-$("createTestPanel").addEventListener("click",event=>{
- if(event.target===$("createTestPanel"))closeCreateTest();
-});
-document.addEventListener("keydown",event=>{
- if(event.key==="Escape"&&!$("createTestPanel").classList.contains("hidden"))closeCreateTest();
-});
-$("createTestButton").addEventListener("click",createTest);
-$("ruleTest").addEventListener("change",async()=>{
- const test=currentTest();
- if(test)$("selectedTestTitle").textContent=test.title;
- await loadDistribution();
- await loadRules();
-});
-$("saveDistributionButton").addEventListener("click",validateDistributionAction);
-$("selectionMode").addEventListener("change",()=>{
- $("manualSelectionArea").classList.toggle("hidden",$("selectionMode").value!=="manual");
-});
-$("loadManualQuestionsButton").addEventListener("click",loadManualQuestions);
+/* Placement Templates and Generated Papers */
+$("newTemplateButton").addEventListener("click",openNewTemplate);
+$("closeEditorButton").addEventListener("click",()=>{$("templateEditor").classList.add("hidden");$("templateBuild").classList.add("hidden");});
+$("saveTemplateButton").addEventListener("click",saveTemplate);
+$("archiveTemplateButton").addEventListener("click",async()=>{if(!activeTemplate||!confirm("Archive this template?"))return;try{await rpc("teacher_set_skill_placement_template_archive",{p_template_id:activeTemplate.template_id,p_is_archived:true});$("templateEditor").classList.add("hidden");$("templateBuild").classList.add("hidden");await loadTemplates();notify("Template archived.");}catch(e){notify("Could not archive template: "+e.message,"error");}});
+$("addTemplateQuestionButton").addEventListener("click",addTemplateQuestion);
+$("refreshBankPickerButton").addEventListener("click",refreshBankPicker);
+$("addRuleButton").addEventListener("click",addRule);
 $("generatePaperButton").addEventListener("click",generatePaper);
+$("refreshTemplatesButton").addEventListener("click",loadTemplates);
+$("refreshTemplateDetailsButton").addEventListener("click",async()=>{if(!activeTemplate)return;const id=activeTemplate.template_id;await loadTemplates();await openTemplate(id);});
+$("refreshPapersButton").addEventListener("click",loadPapers);
+$("closeAssignModal").addEventListener("click",()=>$("assignModal").classList.add("hidden"));
+$("studentSearch").addEventListener("input",renderStudentChoices);
+$("confirmAssignButton").addEventListener("click",assignPaper);
 
 initialize();
 </script>
