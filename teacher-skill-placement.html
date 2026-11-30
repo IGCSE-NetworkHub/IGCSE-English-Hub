@@ -63,6 +63,21 @@ input[type=checkbox],input[type=radio]{width:auto}
 .tag.status-inactive{background:#fff0f0;color:#9b2424}
 .list-item .actions{margin:0}
 @media(max-width:650px){.list-item{padding:14px}.question-content{padding:12px}}
+
+.bank-filters{display:grid;grid-template-columns:2fr repeat(4,minmax(130px,1fr));gap:12px;align-items:end;margin:18px 0 12px}
+.bank-filters label{margin-top:0}
+.bank-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#f4f7fb;border:1px solid #e1e7ef;border-radius:9px;padding:12px 14px;color:#334b68;font-size:13px;font-weight:600}
+.bank-results-line{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+.bank-results-line button{padding:8px 12px;font-size:12px}
+.bank-pagination{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin:20px 0 4px}
+.bank-pagination button{padding:9px 13px}
+.bank-pagination span{font-size:13px;color:#475569}
+.preview-options{display:grid;gap:8px;margin:12px 0}
+.preview-option{padding:10px 12px;border:1px solid #e1e7ef;border-radius:8px;background:#fff;font-size:14px}
+.question-preview-card{width:min(850px,100%)}
+.question-preview-card .question-tags{margin:8px 0 0}
+@media(max-width:900px){.bank-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.bank-search-wrap{grid-column:1/-1}}
+@media(max-width:520px){.bank-filters{grid-template-columns:1fr}.bank-search-wrap{grid-column:auto}}
 hr{border:0;border-top:1px solid #e5eaf1;margin:20px 0}
 .section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:15px}
 .back-button{background:transparent;color:#31577f;padding:8px 0}
@@ -156,12 +171,22 @@ footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
    <div class="panel">
     <div class="section-heading">
      <div>
-      <h2>Questions</h2>
-      <p class="muted">View and manage the questions already added to this skill.</p>
+      <h2>Question Bank Explorer</h2>
+      <p class="muted">Search, filter, preview and manage the questions saved for this skill.</p>
      </div>
      <button id="showQuestionFormButton">+ Add New Question</button>
     </div>
+    <div class="bank-summary" id="bankSummary">Loading question bank...</div>
+    <div class="bank-filters">
+     <div class="bank-search-wrap"><label for="bankSearch">Search questions</label><input id="bankSearch" type="search" placeholder="Search question, passage or topic..."></div>
+     <div><label for="bankLevelFilter">CEFR Level</label><select id="bankLevelFilter"><option value="">All Levels</option></select></div>
+     <div><label for="bankTypeFilter">Question Type</label><select id="bankTypeFilter"><option value="">All Types</option></select></div>
+     <div><label for="bankDifficultyFilter">Difficulty</label><select id="bankDifficultyFilter"><option value="">All Difficulties</option><option value="easy">Easy</option><option value="moderate">Moderate</option><option value="hard">Hard</option></select></div>
+     <div><label for="bankStatusFilter">Status</label><select id="bankStatusFilter"><option value="">All Questions</option><option value="true">Active</option><option value="false">Inactive</option></select></div>
+    </div>
+    <div class="bank-results-line"><span id="bankResultCount" class="muted">0 questions</span><button type="button" id="clearBankFilters" class="secondary">Clear Filters</button></div>
     <div id="questionList" class="muted">Loading questions...</div>
+    <div id="bankPagination" class="bank-pagination"></div>
    </div>
 
    <section id="questionFormPanel" class="panel hidden" role="dialog" aria-modal="true" aria-labelledby="questionFormTitle">
@@ -314,6 +339,13 @@ footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
  <div class="actions"><button id="confirmAssignButton">Assign to Selected Students</button></div>
 </div></div>
 
+<div id="questionPreviewModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="previewQuestionTitle"><div class="modal-card question-preview-card">
+ <div class="section-heading"><div><div class="eyebrow">Question preview</div><h2 id="previewQuestionTitle">Question</h2><div id="previewQuestionTags" class="question-tags"></div></div><button type="button" class="secondary" id="closeQuestionPreview">Close</button></div>
+ <div id="previewQuestionBody"></div>
+ <div class="actions"><button type="button" class="secondary" id="togglePreviewAnswer">Show Answer Key</button></div>
+ <div id="previewAnswerKey" class="question-content hidden"></div>
+</div></div>
+
 <script>
 const SUPABASE_URL = "https://knazqfrjzgkqavnhzjwq.supabase.co";
 const SUPABASE_KEY = "sb_publishable_hkbQPEZcBQ1nq6j9WxIXaA_4wc89YEV";
@@ -333,6 +365,10 @@ let optionCounter = 0;
 let selectedSkillId = null;
 let editingQuestionId = null;
 let editingQuestionRecord = null;
+let bankPage = 0;
+const bankPageSize = 20;
+let bankTotalCount = 0;
+let previewAnswerVisible = false;
 
 function showMessage(message,type="success"){
  const box=$("message");
@@ -759,33 +795,62 @@ function resetQuestionForm(){
  resetOptions();
  updateQuestionTypeUI();
 }
+function populateBankFilters(){
+ const levelSelect=$("bankLevelFilter"),typeSelect=$("bankTypeFilter");
+ const currentLevel=levelSelect.value,currentType=typeSelect.value;
+ levelSelect.replaceChildren(new Option("All Levels",""));
+ assessmentLevels.forEach(level=>levelSelect.add(new Option(assessmentLevelLabel(level),String(level.id))));
+ typeSelect.replaceChildren(new Option("All Types",""));
+ questionTypes.forEach(type=>typeSelect.add(new Option(type.name||type.code,type.code)));
+ levelSelect.value=currentLevel;typeSelect.value=currentType;
+}
+function applyBankFilterChange(){bankPage=0;loadQuestions();}
+function renderBankPagination(){
+ const box=$("bankPagination");box.replaceChildren();
+ const pages=Math.max(1,Math.ceil(bankTotalCount/bankPageSize));
+ if(bankTotalCount===0)return;
+ const previous=document.createElement("button");previous.className="secondary";previous.textContent="← Previous";previous.disabled=bankPage===0;previous.onclick=()=>{bankPage--;loadQuestions();};
+ const next=document.createElement("button");next.className="secondary";next.textContent="Next →";next.disabled=bankPage>=pages-1;next.onclick=()=>{bankPage++;loadQuestions();};
+ const label=document.createElement("span");label.textContent="Page "+(bankPage+1)+" of "+pages;
+ box.append(previous,label,next);
+}
 async function loadQuestions(){
  const list=$("questionList");
  if(!selectedSkillId){list.textContent="Choose a skill to view its questions.";return;}
+ populateBankFilters();
  list.textContent="Loading questions...";
- const {data,error}=await db.from("skill_placement_question_bank")
-  .select("id,skill_id,assessment_level_id,question_text,question_type,options,answer_key,scoring_rubric,marks,difficulty,topic,is_active,material_id,created_at")
-  .eq("skill_id",selectedSkillId)
-  .order("created_at",{ascending:false})
-  .limit(150);
+ let query=db.from("skill_placement_question_bank")
+  .select("id,skill_id,assessment_level_id,question_text,question_type,options,answer_key,scoring_rubric,marks,difficulty,topic,is_active,material_id,created_at",{count:"exact"})
+  .eq("skill_id",selectedSkillId);
+ const search=$("bankSearch").value.trim().replace(/[,%()]/g," ").replace(/\s+/g," ").trim();
+ if(search)query=query.or("question_text.ilike.%"+search+"%,topic.ilike.%"+search+"%");
+ const level=$("bankLevelFilter").value,type=$("bankTypeFilter").value,difficulty=$("bankDifficultyFilter").value,status=$("bankStatusFilter").value;
+ if(level)query=query.eq("assessment_level_id",Number(level));
+ if(type)query=query.eq("question_type",type);
+ if(difficulty)query=query.eq("difficulty",difficulty);
+ if(status!=="")query=query.eq("is_active",status==="true");
+ const from=bankPage*bankPageSize;
+ const {data,error,count}=await query.order("created_at",{ascending:false}).range(from,from+bankPageSize-1);
  if(error){list.textContent="Could not load questions: "+error.message;return;}
+ if((count||0)>0 && from>=(count||0) && bankPage>0){bankPage=Math.max(0,Math.ceil((count||0)/bankPageSize)-1);return loadQuestions();}
+ bankTotalCount=count||0;
+ $("bankResultCount").textContent=bankTotalCount+" question"+(bankTotalCount===1?"":"s")+" found";
+ $("bankSummary").textContent=bankTotalCount+" matching question"+(bankTotalCount===1?"":"s")+" · Showing up to "+bankPageSize+" per page";
  list.replaceChildren();
  if(!data?.length){
   const empty=document.createElement("p");empty.className="muted";
-  empty.textContent="No questions have been added to this skill yet. Click “Add New Question” to create the first one.";
-  list.appendChild(empty);return;
+  empty.textContent="No questions match these filters. Try changing your search or clearing the filters.";
+  list.appendChild(empty);renderBankPagination();return;
  }
  data.forEach((q,index)=>{
   const assessmentLevel=assessmentLevels.find(l=>Number(l.id)===Number(q.assessment_level_id));
   const material=materials.find(m=>Number(m.id)===Number(q.material_id));
   const item=document.createElement("article");item.className="list-item";
-
   const top=document.createElement("div");top.className="question-card-top";
   const heading=document.createElement("div");heading.className="question-card-title";
-  heading.textContent="QUESTION "+String(index+1).padStart(2,"0");
+  heading.textContent="QUESTION "+String(from+index+1).padStart(3,"0");
   const state=document.createElement("span");state.className="tag "+(q.is_active?"status-active":"status-inactive");
   state.textContent=q.is_active?"Active":"Inactive";top.append(heading,state);
-
   const tags=document.createElement("div");tags.className="question-tags";
   item.append(top,tags);
   [assessmentLevel?assessmentLevelLabel(assessmentLevel):"Level "+q.assessment_level_id,
@@ -794,46 +859,45 @@ async function loadQuestions(){
     if(index>0){const separator=document.createElement("span");separator.className="tag-separator";separator.textContent="·";tags.appendChild(separator);}
     const tag=document.createElement("span");tag.className="tag";tag.textContent=value;tags.appendChild(tag);
    });
-
-  // Normalize Markdown markers even when the database value contains repeated escape slashes.
-  const raw=String(q.question_text||"")
-   .replace(/\r\n?/g,"\n")
-   .replace(/[\u00a0\u200b\u200c\u200d\ufeff]/g," ")
-   .replace(/\\+\*/g,"*")
-   .trim();
-  // The marker may be on the same line as the passage and may use Markdown asterisks.
+  const raw=String(q.question_text||"").replace(/\r\n?/g,"\n").replace(/[\u00a0\u200b\u200c\u200d\ufeff]/g," ").replace(/\\+\*/g,"*").trim();
   const marker=/\*{0,2}\s*Question\s*[:：]\s*\*{0,2}\s*/i;
   const markerMatch=marker.exec(raw);
   if(markerMatch){
-   const passageText=raw.slice(0,markerMatch.index).trim();
-   const questionText=raw.slice(markerMatch.index+markerMatch[0].length).trim();
-   if(passageText){
-    const passage=document.createElement("div");passage.className="question-content";
-    const label=document.createElement("div");label.className="question-content-label";label.textContent=material?"Instructions / Passage":"Passage / Instructions";
-    const body=document.createElement("div");body.textContent=passageText;passage.append(label,body);item.appendChild(passage);
-   }
-   if(questionText){
-    const promptLabel=document.createElement("div");promptLabel.className="question-content-label";promptLabel.textContent="Question";
-    const prompt=document.createElement("div");prompt.className="question-main-prompt";prompt.textContent=questionText;item.append(promptLabel,prompt);
-   }
-  }else{
-   const prompt=document.createElement("div");prompt.className="question-content";
-   const label=document.createElement("div");label.className="question-content-label";label.textContent="Question / Task";
-   const body=document.createElement("div");body.textContent=raw;prompt.append(label,body);item.appendChild(prompt);
-  }
+   const passageText=raw.slice(0,markerMatch.index).trim(),questionText=raw.slice(markerMatch.index+markerMatch[0].length).trim();
+   if(passageText){const passage=document.createElement("div");passage.className="question-content";const label=document.createElement("div");label.className="question-content-label";label.textContent=material?"Instructions / Passage":"Passage / Instructions";const body=document.createElement("div");body.textContent=passageText;passage.append(label,body);item.appendChild(passage);}
+   if(questionText){const promptLabel=document.createElement("div");promptLabel.className="question-content-label";promptLabel.textContent="Question";const prompt=document.createElement("div");prompt.className="question-main-prompt";prompt.textContent=questionText;item.append(promptLabel,prompt);}
+  }else{const prompt=document.createElement("div");prompt.className="question-content";const label=document.createElement("div");label.className="question-content-label";label.textContent="Question / Task";const body=document.createElement("div");body.textContent=raw;prompt.append(label,body);item.appendChild(prompt);}
   if(q.topic||material){const meta=document.createElement("div");meta.className="question-topic";meta.textContent=[q.topic?"Topic: "+q.topic:null,material?"Shared material: "+material.title:null].filter(Boolean).join("  ·  ");item.appendChild(meta);}
-
-  const footer=document.createElement("div");footer.className="question-card-footer";
-  const statusText=document.createElement("span");statusText.className="small-note";statusText.textContent="Question Bank Entry";
-  const actions=document.createElement("div");actions.className="actions";
-  const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit";
-  edit.onclick=()=>showQuestionForm(q);
-  const toggle=document.createElement("button");toggle.className=q.is_active?"danger":"secondary";
-  toggle.textContent=q.is_active?"Deactivate":"Activate";toggle.onclick=()=>toggleQuestion(q);
-  const remove=document.createElement("button");remove.className="danger";remove.textContent="Delete";
-  remove.onclick=()=>deleteQuestion(q);
-  actions.append(edit,toggle,remove);footer.append(statusText,actions);item.appendChild(footer);list.appendChild(item);
+  const footer=document.createElement("div");footer.className="question-card-footer";const statusText=document.createElement("span");statusText.className="small-note";statusText.textContent="Question Bank Entry";const actions=document.createElement("div");actions.className="actions";
+  const preview=document.createElement("button");preview.className="secondary";preview.textContent="Preview";preview.onclick=()=>openQuestionPreview(q,material,assessmentLevel);
+  const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit";edit.onclick=()=>showQuestionForm(q);
+  const toggle=document.createElement("button");toggle.className=q.is_active?"danger":"secondary";toggle.textContent=q.is_active?"Deactivate":"Activate";toggle.onclick=()=>toggleQuestion(q);
+  const remove=document.createElement("button");remove.className="danger";remove.textContent="Delete";remove.onclick=()=>deleteQuestion(q);
+  actions.append(preview,edit,toggle,remove);footer.append(statusText,actions);item.appendChild(footer);list.appendChild(item);
  });
+ renderBankPagination();
+}
+function openQuestionPreview(q,material,assessmentLevel){
+ window.currentPreviewQuestion=q;
+ previewAnswerVisible=false;
+ $("previewQuestionTitle").textContent="Question Preview";
+ const tags=$("previewQuestionTags");tags.replaceChildren();
+ [assessmentLevel?assessmentLevelLabel(assessmentLevel):"Level "+q.assessment_level_id,typeLabel(q.question_type),String(q.difficulty||"").replace(/^./,c=>c.toUpperCase()),q.marks+" "+(Number(q.marks)===1?"Mark":"Marks"),q.is_active?"Active":"Inactive"].forEach(value=>{const tag=document.createElement("span");tag.className="tag";tag.textContent=value;tags.appendChild(tag);});
+ const body=$("previewQuestionBody");body.replaceChildren();
+ const raw=String(q.question_text||"").replace(/\r\n?/g,"\n").replace(/[\u00a0\u200b\u200c\u200d\ufeff]/g," ").replace(/\\+\*/g,"*").trim();
+ const marker=/\*{0,2}\s*Question\s*[:：]\s*\*{0,2}\s*/i,match=marker.exec(raw);
+ const passageText=match?raw.slice(0,match.index).trim():"",promptText=match?raw.slice(match.index+match[0].length).trim():raw;
+ if(passageText){const section=document.createElement("div");section.className="question-content";const label=document.createElement("div");label.className="question-content-label";label.textContent=material?"Instructions / Passage":"Passage / Instructions";const content=document.createElement("div");content.textContent=passageText;section.append(label,content);body.append(section);}
+ const prompt=document.createElement("div");prompt.className="question-content";const promptLabel=document.createElement("div");promptLabel.className="question-content-label";promptLabel.textContent=match?"Question":"Question / Task";const promptBody=document.createElement("div");promptBody.textContent=promptText;prompt.append(promptLabel,promptBody);body.append(prompt);
+ if(Array.isArray(q.options)&&q.options.length){const label=document.createElement("div");label.className="question-content-label";label.textContent="Answer Choices";body.append(label);const options=document.createElement("div");options.className="preview-options";q.options.forEach((option,index)=>{const item=document.createElement("div");item.className="preview-option";item.textContent=String.fromCharCode(65+index)+". "+(typeof option==="string"?option:(option.text||JSON.stringify(option)));options.append(item);});body.append(options);}
+ if(q.topic||material){const meta=document.createElement("p");meta.className="question-topic";meta.textContent=[q.topic?"Topic: "+q.topic:null,material?"Shared material: "+material.title:null].filter(Boolean).join(" · ");body.append(meta);}
+ const answer=$("previewAnswerKey");answer.classList.add("hidden");answer.textContent="";$("togglePreviewAnswer").textContent="Show Answer Key";
+ $("questionPreviewModal").classList.remove("hidden");document.body.classList.add("modal-open");
+}
+function togglePreviewAnswer(){
+ const box=$("previewAnswerKey");previewAnswerVisible=!previewAnswerVisible;
+ if(previewAnswerVisible){const q=window.currentPreviewQuestion;let value=q?.answer_key??{};if(typeof value==="string"){try{value=JSON.parse(value)}catch{}};box.textContent=typeof value==="string"?value:JSON.stringify(value,null,2)||"No answer key saved.";if(!box.textContent||box.textContent==="{}")box.textContent="No answer key saved.";box.classList.remove("hidden");$("togglePreviewAnswer").textContent="Hide Answer Key";}
+ else{box.classList.add("hidden");$("togglePreviewAnswer").textContent="Show Answer Key";}
 }
 async function toggleQuestion(question){
  const {error}=await db.from("skill_placement_question_bank")
@@ -1005,12 +1069,20 @@ $("openPlacementButton").addEventListener("click",openTemplatesWorkspace);
 
 /* Test Bank */
 $("showQuestionFormButton").addEventListener("click",showQuestionForm);
+let bankSearchTimer=null;
+$("bankSearch").addEventListener("input",()=>{clearTimeout(bankSearchTimer);bankSearchTimer=setTimeout(applyBankFilterChange,250);});
+["bankLevelFilter","bankTypeFilter","bankDifficultyFilter","bankStatusFilter"].forEach(id=>$(id).addEventListener("change",applyBankFilterChange));
+$("clearBankFilters").addEventListener("click",()=>{$("bankSearch").value="";["bankLevelFilter","bankTypeFilter","bankDifficultyFilter","bankStatusFilter"].forEach(id=>$(id).value="");bankPage=0;loadQuestions();});
+$("closeQuestionPreview").addEventListener("click",()=>{$("questionPreviewModal").classList.add("hidden");document.body.classList.remove("modal-open");});
+$("questionPreviewModal").addEventListener("click",event=>{if(event.target===$("questionPreviewModal")){$("questionPreviewModal").classList.add("hidden");document.body.classList.remove("modal-open");}});
+$("togglePreviewAnswer").addEventListener("click",togglePreviewAnswer);
 $("closeQuestionFormButton").addEventListener("click",closeQuestionForm);
 $("questionFormPanel").addEventListener("click",event=>{
  if(event.target===$("questionFormPanel"))closeQuestionForm();
 });
 document.addEventListener("keydown",event=>{
  if(event.key==="Escape"&&!$("questionFormPanel").classList.contains("hidden"))closeQuestionForm();
+ if(event.key==="Escape"&&!$("questionPreviewModal").classList.contains("hidden")){$("questionPreviewModal").classList.add("hidden");document.body.classList.remove("modal-open");}
 });
 $("qType").addEventListener("change",updateQuestionTypeUI);
 $("addOptionButton").addEventListener("click",()=>addOption());
