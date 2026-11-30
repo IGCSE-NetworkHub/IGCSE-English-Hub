@@ -47,10 +47,21 @@ input[type=checkbox],input[type=radio]{width:auto}
 .option-row input[type=radio]{width:auto}
 .option-row button{padding:8px 11px}
 .option-row .correct-label{font-size:12px;color:#17633a;display:flex;align-items:center;gap:5px}
-.list-item{border:1px solid #e1e7ef;border-radius:9px;padding:15px;margin:10px 0}
-.list-item p{margin:7px 0;color:#64748b;font-size:13px;line-height:1.5}
-.tag{display:inline-block;background:#edf2f8;color:#334b68;border-radius:20px;padding:4px 9px;font-size:12px;margin:3px}
-.list-item .actions{margin-top:10px}
+.list-item{border:1px solid #dce4ef;border-radius:12px;padding:18px;margin:13px 0;background:#fff;box-shadow:0 2px 8px rgba(23,43,77,.04)}
+.question-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.question-card-title{font-size:14px;font-weight:700;color:#244b7a;letter-spacing:.2px}
+.question-tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px}
+.question-tags .tag{margin:0}
+.question-content{background:#f7f9fc;border:1px solid #e8edf4;border-radius:9px;padding:14px 15px;margin:10px 0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.7;color:#243b5b;font-size:14px}
+.question-content-label{font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#647b98;margin-bottom:7px}
+.question-main-prompt{border-left:3px solid #52749d;padding:2px 0 2px 12px;margin:13px 0;color:#172b4d;line-height:1.65;font-size:15px;font-weight:600;white-space:pre-line}
+.question-topic{font-size:12px;color:#64748b;margin-top:12px}
+.question-card-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid #edf1f6}
+.tag{display:inline-block;background:#edf2f8;color:#334b68;border-radius:20px;padding:5px 10px;font-size:12px;margin:0}
+.tag.status-active{background:#e8f6ed;color:#17633a}
+.tag.status-inactive{background:#fff0f0;color:#9b2424}
+.list-item .actions{margin:0}
+@media(max-width:650px){.list-item{padding:14px}.question-content{padding:12px}}
 hr{border:0;border-top:1px solid #e5eaf1;margin:20px 0}
 .section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:15px}
 .back-button{background:transparent;color:#31577f;padding:8px 0}
@@ -671,53 +682,60 @@ function resetQuestionForm(){
 }
 async function loadQuestions(){
  const list=$("questionList");
- if(!selectedSkillId){
-  list.textContent="Choose a skill to view its questions.";
-  return;
- }
+ if(!selectedSkillId){list.textContent="Choose a skill to view its questions.";return;}
  list.textContent="Loading questions...";
  const {data,error}=await db.from("skill_placement_question_bank")
   .select("id,skill_id,assessment_level_id,question_text,question_type,marks,difficulty,topic,is_active,material_id,created_at")
   .eq("skill_id",selectedSkillId)
   .order("created_at",{ascending:false})
   .limit(150);
- if(error){
-  list.textContent="Could not load questions: "+error.message;
-  return;
- }
+ if(error){list.textContent="Could not load questions: "+error.message;return;}
  list.replaceChildren();
  if(!data?.length){
-  const empty=document.createElement("p");
-  empty.className="muted";
+  const empty=document.createElement("p");empty.className="muted";
   empty.textContent="No questions have been added to this skill yet. Click “Add New Question” to create the first one.";
-  list.appendChild(empty);
-  return;
+  list.appendChild(empty);return;
  }
- data.forEach(q=>{
+ data.forEach((q,index)=>{
   const assessmentLevel=assessmentLevels.find(l=>Number(l.id)===Number(q.assessment_level_id));
   const material=materials.find(m=>Number(m.id)===Number(q.material_id));
-  const item=document.createElement("div");
-  item.className="list-item";
-  const title=document.createElement("strong");
-  title.textContent=q.question_text;
-  const details=document.createElement("p");
-  details.textContent=[
-   "CEFR: "+(assessmentLevel?assessmentLevelLabel(assessmentLevel):"ID "+q.assessment_level_id),
-   typeLabel(q.question_type),q.difficulty,q.marks+" marks",
-   q.topic||"",material?("Material: "+material.title):""
-  ].filter(Boolean).join(" · ");
-  const state=document.createElement("span");
-  state.className="tag";
-  state.textContent=q.is_active?"Active":"Inactive";
-  const actions=document.createElement("div");
-  actions.className="actions";
-  const toggle=document.createElement("button");
-  toggle.className=q.is_active?"danger":"secondary";
-  toggle.textContent=q.is_active?"Deactivate":"Activate";
-  toggle.onclick=()=>toggleQuestion(q);
-  actions.appendChild(toggle);
-  item.append(title,details,state,actions);
-  list.appendChild(item);
+  const item=document.createElement("article");item.className="list-item";
+
+  const top=document.createElement("div");top.className="question-card-top";
+  const heading=document.createElement("div");heading.className="question-card-title";
+  heading.textContent="QUESTION "+String(index+1).padStart(2,"0");
+  const state=document.createElement("span");state.className="tag "+(q.is_active?"status-active":"status-inactive");
+  state.textContent=q.is_active?"Active":"Inactive";top.append(heading,state);
+
+  const tags=document.createElement("div");tags.className="question-tags";
+  item.append(top,tags);
+  [assessmentLevel?assessmentLevelLabel(assessmentLevel):"Level "+q.assessment_level_id,
+   typeLabel(q.question_type),String(q.difficulty||"").replace(/^./,c=>c.toUpperCase()),q.marks+" "+(Number(q.marks)===1?"Mark":"Marks")]
+   .filter(Boolean).forEach(value=>{const tag=document.createElement("span");tag.className="tag";tag.textContent=value;tags.appendChild(tag);});
+
+  const raw=String(q.question_text||"").replace(/\r\n?/g,"\n").trim();
+  const split=raw.match(/^(.*?)\n?\s*\*{0,2}Question:\*{0,2}\s*([\s\S]*)$/i);
+  if(split){
+   if(split[1].trim()){
+    const passage=document.createElement("div");passage.className="question-content";
+    const label=document.createElement("div");label.className="question-content-label";label.textContent=material?"Instructions / Passage":"Passage / Instructions";
+    const body=document.createElement("div");body.textContent=split[1].trim();passage.append(label,body);item.appendChild(passage);
+   }
+   const promptLabel=document.createElement("div");promptLabel.className="question-content-label";promptLabel.textContent="Question";
+   const prompt=document.createElement("div");prompt.className="question-main-prompt";prompt.textContent=split[2].trim();item.append(promptLabel,prompt);
+  }else{
+   const prompt=document.createElement("div");prompt.className="question-content";
+   const label=document.createElement("div");label.className="question-content-label";label.textContent="Question / Task";
+   const body=document.createElement("div");body.textContent=raw;prompt.append(label,body);item.appendChild(prompt);
+  }
+  if(q.topic||material){const meta=document.createElement("div");meta.className="question-topic";meta.textContent=[q.topic?"Topic: "+q.topic:null,material?"Shared material: "+material.title:null].filter(Boolean).join("  ·  ");item.appendChild(meta);}
+
+  const footer=document.createElement("div");footer.className="question-card-footer";
+  const statusText=document.createElement("span");statusText.className="small-note";statusText.textContent="Question Bank Entry";
+  const actions=document.createElement("div");actions.className="actions";
+  const toggle=document.createElement("button");toggle.className=q.is_active?"danger":"secondary";
+  toggle.textContent=q.is_active?"Deactivate":"Activate";toggle.onclick=()=>toggleQuestion(q);
+  actions.appendChild(toggle);footer.append(statusText,actions);item.appendChild(footer);list.appendChild(item);
  });
 }
 async function toggleQuestion(question){
