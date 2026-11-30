@@ -392,6 +392,12 @@ function typeLabel(type){
 function makeDistributionKey(assessmentLevelId,difficulty,type){
  return Number(assessmentLevelId)+"|"+difficulty+"|"+type;
 }
+function setPlacementRoute(skillId=null, view="home"){
+ const url=new URL(window.location.href);
+ if(skillId===null){url.searchParams.delete("skill");url.searchParams.delete("view");}
+ else{url.searchParams.set("skill",String(skillId));if(view==="options")url.searchParams.delete("view");else url.searchParams.set("view",view);}
+ history.replaceState({},"",url);
+}
 function showSection(sectionId){
  ["skillHome","skillOptions","skillWorkspace","templateWorkspace"].forEach(id=>{
   $(id).classList.toggle("hidden",id!==sectionId);
@@ -401,6 +407,7 @@ function showSection(sectionId){
 }
 function showSkillHome(){
  selectedSkillId=null;
+ setPlacementRoute(null);
  showSection("skillHome");
 }
 
@@ -476,8 +483,9 @@ function renderSkillCards(){
   container.appendChild(button);
  });
 }
-async function openSkill(skill){
+async function openSkill(skill, updateRoute=true){
  selectedSkillId=Number(skill.id);
+ if(updateRoute)setPlacementRoute(selectedSkillId,"options");
  $("optionsSkillTitle").textContent=skillLabel(skill);
  $("selectedSkillTitle").textContent=skillLabel(skill);
  $("templateSkillTitle").textContent=skillLabel(skill);
@@ -505,12 +513,14 @@ async function loadMaterials(){
 }
 function openQuestionBank(){
  if(!selectedSkillId)return;
+ setPlacementRoute(selectedSkillId,"bank");
  $("questionFormPanel").classList.add("hidden");
  showSection("skillWorkspace");
  loadQuestions();
 }
 async function openTemplatesWorkspace(){
  if(!selectedSkillId)return;
+ setPlacementRoute(selectedSkillId,"templates");
  showSection("templateWorkspace");
  await loadTemplates();
 }
@@ -964,6 +974,15 @@ async function initialize(){
  if(!allowed)return;
  try{
   await loadSkillsAndLevels();
+  const routeSkillId=Number(new URLSearchParams(window.location.search).get("skill"));
+  const routeView=new URLSearchParams(window.location.search).get("view")||"options";
+  const routeSkill=skills.find(sk=>Number(sk.id)===routeSkillId);
+  if(routeSkill){
+   await openSkill(routeSkill,false);
+   if(routeView==="bank")openQuestionBank();
+   else if(routeView==="templates")await openTemplatesWorkspace();
+   else showSection("skillOptions");
+  }else setPlacementRoute(null);
   fillSelect($("ruleLevel"),assessmentLevels.map(l=>({id:l.id,label:assessmentLevelLabel(l)})),"Choose assessment level");
   fillSelect($("ruleType"),questionTypes.map(t=>({id:t.code,label:t.name})),"Choose question type");
   await loadStudents();
@@ -979,8 +998,8 @@ async function initialize(){
 
 /* Navigation */
 $("backToSkills").addEventListener("click",showSkillHome);
-$("backFromBank").addEventListener("click",()=>showSection("skillOptions"));
-$("backFromTemplates").addEventListener("click",()=>showSection("skillOptions"));
+$("backFromBank").addEventListener("click",()=>{setPlacementRoute(selectedSkillId,"options");showSection("skillOptions");});
+$("backFromTemplates").addEventListener("click",()=>{setPlacementRoute(selectedSkillId,"options");showSection("skillOptions");});
 $("openBankButton").addEventListener("click",openQuestionBank);
 $("openPlacementButton").addEventListener("click",openTemplatesWorkspace);
 
