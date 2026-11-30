@@ -48,6 +48,16 @@ input[type=checkbox],input[type=radio]{width:auto}
 .option-row button{padding:8px 11px}
 .option-row .correct-label{font-size:12px;color:#17633a;display:flex;align-items:center;gap:5px}
 .list-item{border:1px solid #dce4ef;border-radius:12px;padding:18px;margin:13px 0;background:#fff;box-shadow:0 2px 8px rgba(23,43,77,.04)}
+.list-item{position:relative}
+.hover-question-preview{display:none;position:absolute;z-index:80;left:18px;right:18px;top:calc(100% - 2px);max-height:360px;overflow:auto;padding:16px;background:#fff;border:1px solid #b9c9dc;border-radius:12px;box-shadow:0 14px 36px rgba(23,43,77,.2);color:#243b5b;pointer-events:none}
+.list-item.hover-preview-open .hover-question-preview{display:block}
+.hover-preview-heading{font-size:11px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:#52749d;margin:0 0 8px}
+.hover-preview-section{margin:9px 0;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere;font-size:13px}
+.hover-preview-option{padding:6px 9px;margin:5px 0;background:#f7f9fc;border:1px solid #e8edf4;border-radius:7px;font-size:13px}
+.hover-preview-answer{margin-top:10px;padding:9px 11px;background:#e8f6ed;border:1px solid #b9e3c7;border-radius:8px;color:#17633a;font-size:13px}
+@media(hover:hover) and (pointer:fine){.list-item .preview-trigger{display:none}}
+@media(hover:none),(pointer:coarse){.hover-question-preview{display:none!important}}
+
 .question-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .question-card-title{font-size:14px;font-weight:700;color:#244b7a;letter-spacing:.2px}
 .question-tags{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;flex-wrap:wrap;column-gap:12px;row-gap:10px;margin:12px 0 18px;width:100%}
@@ -869,13 +879,31 @@ async function loadQuestions(){
   }else{const prompt=document.createElement("div");prompt.className="question-content";const label=document.createElement("div");label.className="question-content-label";label.textContent="Question / Task";const body=document.createElement("div");body.textContent=raw;prompt.append(label,body);item.appendChild(prompt);}
   if(q.topic||material){const meta=document.createElement("div");meta.className="question-topic";meta.textContent=[q.topic?"Topic: "+q.topic:null,material?"Shared material: "+material.title:null].filter(Boolean).join("  ·  ");item.appendChild(meta);}
   const footer=document.createElement("div");footer.className="question-card-footer";const statusText=document.createElement("span");statusText.className="small-note";statusText.textContent="Question Bank Entry";const actions=document.createElement("div");actions.className="actions";
-  const preview=document.createElement("button");preview.className="secondary";preview.textContent="Preview";preview.onclick=()=>openQuestionPreview(q,material,assessmentLevel);
+  const preview=document.createElement("button");preview.className="secondary preview-trigger";preview.textContent="Preview";preview.onclick=()=>openQuestionPreview(q,material,assessmentLevel);
   const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit";edit.onclick=()=>showQuestionForm(q);
   const toggle=document.createElement("button");toggle.className=q.is_active?"danger":"secondary";toggle.textContent=q.is_active?"Deactivate":"Activate";toggle.onclick=()=>toggleQuestion(q);
   const remove=document.createElement("button");remove.className="danger";remove.textContent="Delete";remove.onclick=()=>deleteQuestion(q);
-  actions.append(preview,edit,toggle,remove);footer.append(statusText,actions);item.appendChild(footer);list.appendChild(item);
+  actions.append(preview,edit,toggle,remove);footer.append(statusText,actions);item.appendChild(footer);addHoverQuestionPreview(item,q,material,assessmentLevel);list.appendChild(item);
  });
  renderBankPagination();
+}
+
+function addHoverQuestionPreview(item,q,material,assessmentLevel){
+ const card=document.createElement("div");card.className="hover-question-preview";card.setAttribute("aria-hidden","true");
+ const heading=document.createElement("div");heading.className="hover-preview-heading";heading.textContent="Quick Question Preview";card.append(heading);
+ const raw=String(q.question_text||"").replace(/\r\n?/g,"\n").replace(/[\u00a0\u200b\u200c\u200d\ufeff]/g," ").replace(/\\+\*/g,"*").trim();
+ const marker=/\*{0,2}\s*Question\s*[:：]\s*\*{0,2}\s*/i,match=marker.exec(raw);
+ const passageText=match?raw.slice(0,match.index).trim():"",promptText=match?raw.slice(match.index+match[0].length).trim():raw;
+ const addSection=(label,value)=>{if(!value)return;const wrap=document.createElement("div");const title=document.createElement("div");title.className="hover-preview-heading";title.textContent=label;const content=document.createElement("div");content.className="hover-preview-section";content.textContent=value;wrap.append(title,content);card.append(wrap);};
+ addSection("Passage / Instructions",passageText);
+ addSection("Question",promptText);
+ if(Array.isArray(q.options)&&q.options.length){const wrap=document.createElement("div");const title=document.createElement("div");title.className="hover-preview-heading";title.textContent="Answer Choices";wrap.append(title);q.options.forEach((option,index)=>{const choice=document.createElement("div");choice.className="hover-preview-option";choice.textContent=String.fromCharCode(65+index)+". "+(typeof option==="string"?option:(option.text||JSON.stringify(option)));wrap.append(choice);});card.append(wrap);}
+ const answer=formatPreviewAnswerKey(q);if(answer&&answer!=="No answer key saved."){const answerBox=document.createElement("div");answerBox.className="hover-preview-answer";answerBox.textContent="Correct Answer: "+answer;card.append(answerBox);}
+ if(q.topic||material){const meta=document.createElement("div");meta.className="small-note";meta.textContent=[q.topic?"Topic: "+q.topic:null,material?"Shared material: "+material.title:null].filter(Boolean).join(" · ");card.append(meta);}
+ item.append(card);
+ let timer=null;
+ item.addEventListener("mouseenter",()=>{if(!window.matchMedia("(hover: hover) and (pointer: fine)").matches)return;timer=setTimeout(()=>item.classList.add("hover-preview-open"),450);});
+ item.addEventListener("mouseleave",()=>{clearTimeout(timer);item.classList.remove("hover-preview-open");});
 }
 function openQuestionPreview(q,material,assessmentLevel){
  window.currentPreviewQuestion=q;
@@ -894,10 +922,37 @@ function openQuestionPreview(q,material,assessmentLevel){
  const answer=$("previewAnswerKey");answer.classList.add("hidden");answer.textContent="";$("togglePreviewAnswer").textContent="Show Answer Key";
  $("questionPreviewModal").classList.remove("hidden");document.body.classList.add("modal-open");
 }
+function formatPreviewAnswerKey(question){
+ let value=question?.answer_key??{};
+ if(typeof value==="string"){
+  try{value=JSON.parse(value)}catch{return value.trim()||"No answer key saved.";}
+ }
+ if(!value||typeof value!=="object")return String(value||"No answer key saved.");
+ if(typeof value.correct==="string"){
+  const correct=value.correct;
+  const options=Array.isArray(question?.options)?question.options:[];
+  const index=options.findIndex(option=>String(typeof option==="string"?option:(option?.id??""))===correct);
+  if(index>=0){
+   const option=options[index];
+   const choiceText=typeof option==="string"?option:(option?.text??"");
+   return String.fromCharCode(65+index)+". "+choiceText;
+  }
+  if(["true","false"].includes(correct.toLowerCase()))return correct.charAt(0).toUpperCase()+correct.slice(1).toLowerCase();
+  return correct;
+ }
+ const modelAnswer=value.model_answer??value.accepted_answer;
+ if(typeof modelAnswer==="string"&&modelAnswer.trim())return modelAnswer;
+ return Object.keys(value).length?JSON.stringify(value,null,2):"No answer key saved.";
+}
 function togglePreviewAnswer(){
  const box=$("previewAnswerKey");previewAnswerVisible=!previewAnswerVisible;
- if(previewAnswerVisible){const q=window.currentPreviewQuestion;let value=q?.answer_key??{};if(typeof value==="string"){try{value=JSON.parse(value)}catch{}};box.textContent=typeof value==="string"?value:JSON.stringify(value,null,2)||"No answer key saved.";if(!box.textContent||box.textContent==="{}")box.textContent="No answer key saved.";box.classList.remove("hidden");$("togglePreviewAnswer").textContent="Hide Answer Key";}
- else{box.classList.add("hidden");$("togglePreviewAnswer").textContent="Show Answer Key";}
+ if(previewAnswerVisible){
+  const q=window.currentPreviewQuestion;
+  const answer=formatPreviewAnswerKey(q);
+  box.textContent=answer;
+  box.classList.remove("hidden");
+  $("togglePreviewAnswer").textContent="Hide Answer Key";
+ }else{box.classList.add("hidden");$("togglePreviewAnswer").textContent="Show Answer Key";}
 }
 async function toggleQuestion(question){
  const {error}=await db.from("skill_placement_question_bank")
