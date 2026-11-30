@@ -50,8 +50,8 @@ input[type=checkbox],input[type=radio]{width:auto}
 .list-item{border:1px solid #dce4ef;border-radius:12px;padding:18px;margin:13px 0;background:#fff;box-shadow:0 2px 8px rgba(23,43,77,.04)}
 .question-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .question-card-title{font-size:14px;font-weight:700;color:#244b7a;letter-spacing:.2px}
-.question-tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px}
-.question-tags .tag{margin:0}
+.question-tags{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:10px 0 16px}
+.question-tags .tag{margin:0;padding:6px 11px;line-height:1.35;white-space:nowrap}
 .question-content{background:#f7f9fc;border:1px solid #e8edf4;border-radius:9px;padding:14px 15px;margin:10px 0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.7;color:#243b5b;font-size:14px}
 .question-content-label{font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#647b98;margin-bottom:7px}
 .question-main-prompt{border-left:3px solid #52749d;padding:2px 0 2px 12px;margin:13px 0;color:#172b4d;line-height:1.65;font-size:15px;font-weight:600;white-space:pre-line}
@@ -713,16 +713,22 @@ async function loadQuestions(){
    typeLabel(q.question_type),String(q.difficulty||"").replace(/^./,c=>c.toUpperCase()),q.marks+" "+(Number(q.marks)===1?"Mark":"Marks")]
    .filter(Boolean).forEach(value=>{const tag=document.createElement("span");tag.className="tag";tag.textContent=value;tags.appendChild(tag);});
 
-  const raw=String(q.question_text||"").replace(/\r\n?/g,"\n").trim();
-  const split=raw.match(/^(.*?)\n?\s*\*{0,2}Question:\*{0,2}\s*([\s\S]*)$/i);
-  if(split){
-   if(split[1].trim()){
+  // Accept both normal Markdown markers and escaped markers stored as literal text.
+  const raw=String(q.question_text||"").replace(/\r\n?/g,"\n").replace(/\\\*/g,"*").trim();
+  const marker=/\*{0,2}\s*Question\s*:\s*\*{0,2}/i;
+  const markerMatch=marker.exec(raw);
+  if(markerMatch){
+   const passageText=raw.slice(0,markerMatch.index).trim();
+   const questionText=raw.slice(markerMatch.index+markerMatch[0].length).trim();
+   if(passageText){
     const passage=document.createElement("div");passage.className="question-content";
     const label=document.createElement("div");label.className="question-content-label";label.textContent=material?"Instructions / Passage":"Passage / Instructions";
-    const body=document.createElement("div");body.textContent=split[1].trim();passage.append(label,body);item.appendChild(passage);
+    const body=document.createElement("div");body.textContent=passageText;passage.append(label,body);item.appendChild(passage);
    }
-   const promptLabel=document.createElement("div");promptLabel.className="question-content-label";promptLabel.textContent="Question";
-   const prompt=document.createElement("div");prompt.className="question-main-prompt";prompt.textContent=split[2].trim();item.append(promptLabel,prompt);
+   if(questionText){
+    const promptLabel=document.createElement("div");promptLabel.className="question-content-label";promptLabel.textContent="Question";
+    const prompt=document.createElement("div");prompt.className="question-main-prompt";prompt.textContent=questionText;item.append(promptLabel,prompt);
+   }
   }else{
    const prompt=document.createElement("div");prompt.className="question-content";
    const label=document.createElement("div");label.className="question-content-label";label.textContent="Question / Task";
