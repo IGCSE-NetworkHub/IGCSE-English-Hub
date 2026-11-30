@@ -50,8 +50,8 @@ input[type=checkbox],input[type=radio]{width:auto}
 .list-item{border:1px solid #dce4ef;border-radius:12px;padding:18px;margin:13px 0;background:#fff;box-shadow:0 2px 8px rgba(23,43,77,.04)}
 .question-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 .question-card-title{font-size:14px;font-weight:700;color:#244b7a;letter-spacing:.2px}
-.question-tags{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:10px 0 16px}
-.question-tags .tag{margin:0;padding:6px 11px;line-height:1.35;white-space:nowrap}
+.question-tags{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;flex-wrap:wrap;column-gap:12px;row-gap:10px;margin:12px 0 18px;width:100%}
+.question-tags .tag{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;margin:0;padding:7px 12px;line-height:1.4;white-space:nowrap;border:1px solid #d9e3ef;border-radius:999px;background:#f1f5fa;color:#294563;font-size:12px;font-weight:600;letter-spacing:.1px}
 .question-content{background:#f7f9fc;border:1px solid #e8edf4;border-radius:9px;padding:14px 15px;margin:10px 0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.7;color:#243b5b;font-size:14px}
 .question-content-label{font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#647b98;margin-bottom:7px}
 .question-main-prompt{border-left:3px solid #52749d;padding:2px 0 2px 12px;margin:13px 0;color:#172b4d;line-height:1.65;font-size:15px;font-weight:600;white-space:pre-line}
@@ -713,9 +713,14 @@ async function loadQuestions(){
    typeLabel(q.question_type),String(q.difficulty||"").replace(/^./,c=>c.toUpperCase()),q.marks+" "+(Number(q.marks)===1?"Mark":"Marks")]
    .filter(Boolean).forEach(value=>{const tag=document.createElement("span");tag.className="tag";tag.textContent=value;tags.appendChild(tag);});
 
-  // Accept both normal Markdown markers and escaped markers stored as literal text.
-  const raw=String(q.question_text||"").replace(/\r\n?/g,"\n").replace(/\\\*/g,"*").trim();
-  const marker=/\*{0,2}\s*Question\s*:\s*\*{0,2}/i;
+  // Normalize Markdown markers even when the database value contains repeated escape slashes.
+  const raw=String(q.question_text||"")
+   .replace(/\r\n?/g,"\n")
+   .replace(/[\u00a0\u200b\u200c\u200d\ufeff]/g," ")
+   .replace(/\\+\*/g,"*")
+   .trim();
+  // The marker may be on the same line as the passage and may use Markdown asterisks.
+  const marker=/\*{0,2}\s*Question\s*[:：]\s*\*{0,2}\s*/i;
   const markerMatch=marker.exec(raw);
   if(markerMatch){
    const passageText=raw.slice(0,markerMatch.index).trim();
