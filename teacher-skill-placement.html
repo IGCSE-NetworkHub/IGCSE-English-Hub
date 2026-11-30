@@ -52,6 +52,7 @@ input[type=checkbox],input[type=radio]{width:auto}
 .question-card-title{font-size:14px;font-weight:700;color:#244b7a;letter-spacing:.2px}
 .question-tags{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;flex-wrap:wrap;column-gap:12px;row-gap:10px;margin:12px 0 18px;width:100%}
 .question-tags .tag{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;margin:0;padding:7px 12px;line-height:1.4;white-space:nowrap;border:1px solid #d9e3ef;border-radius:999px;background:#f1f5fa;color:#294563;font-size:12px;font-weight:600;letter-spacing:.1px}
+.question-tags .tag-separator{display:inline-block;flex:0 0 auto;color:#94a3b8;font-size:13px;font-weight:700;line-height:1;padding:0 1px}
 .question-content{background:#f7f9fc;border:1px solid #e8edf4;border-radius:9px;padding:14px 15px;margin:10px 0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.7;color:#243b5b;font-size:14px}
 .question-content-label{font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#647b98;margin-bottom:7px}
 .question-main-prompt{border-left:3px solid #52749d;padding:2px 0 2px 12px;margin:13px 0;color:#172b4d;line-height:1.65;font-size:15px;font-weight:600;white-space:pre-line}
@@ -167,7 +168,7 @@ footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
    <div class="question-modal-dialog">
     <div class="section-heading">
      <div>
-      <div class="eyebrow">New question</div>
+      <div class="eyebrow" id="questionFormEyebrow">Test Bank</div>
       <h2 id="questionFormTitle">Add a Question</h2>
       <p class="muted">Choose the CEFR assessment level and question details, then save.</p>
      </div>
@@ -330,6 +331,8 @@ let templates = [], papers = [], students = [], bankQuestions = [];
 let activeTemplate = null, activePaperId = null;
 let optionCounter = 0;
 let selectedSkillId = null;
+let editingQuestionId = null;
+let editingQuestionRecord = null;
 
 function showMessage(message,type="success"){
  const box=$("message");
@@ -511,8 +514,59 @@ async function openTemplatesWorkspace(){
  showSection("templateWorkspace");
  await loadTemplates();
 }
-function showQuestionForm(){
+function showQuestionForm(question=null){
  if(!selectedSkillId)return;
+ resetQuestionForm();
+ editingQuestionRecord=question;
+ editingQuestionId=question?Number(question.id):null;
+ $("questionFormEyebrow").textContent=question?"Edit question":"New question";
+ $("questionFormTitle").textContent=question?"Edit Question":"Add a Question";
+ $("saveQuestionButton").textContent=question?"Save Changes":"Save Question";
+ if(question){
+  $("qAssessmentLevel").value=String(question.assessment_level_id||"");
+  $("qType").value=question.question_type||"";
+  $("qDifficulty").value=question.difficulty||"moderate";
+  $("qMarks").value=question.marks??1;
+  $("qMaterial").value=question.material_id?String(question.material_id):"";
+  $("qTopic").value=question.topic||"";
+  $("qText").value=question.question_text||"";
+  let answerKey=question.answer_key??{};
+  if(typeof answerKey==="string"){
+   try{answerKey=JSON.parse(answerKey)}catch{answerKey={model_answer:answerKey}}
+  }
+  if(!answerKey||typeof answerKey!=="object")answerKey={};
+  if(question.question_type==="mcq"){
+   $("optionsList").replaceChildren();
+   const choices=Array.isArray(question.options)?question.options:[];
+   choices.forEach(choice=>addOption(typeof choice==="string"?choice:(choice.text||"")));
+   if(!choices.length)resetOptions();
+   const correct=answerKey.correct;
+   const radios=[...$("optionsList").querySelectorAll('input[name="correctChoice"]')];
+   const choicesForMatch=choices;
+   const correctIndex=choicesForMatch.findIndex(choice=>String(typeof choice==="string"?choice:choice.id)===String(correct));
+   if(correctIndex>=0&&radios[correctIndex])radios[correctIndex].checked=true;
+  }else if(isTrueFalseType(question.question_type)){
+   $("trueFalseAnswer").value=answerKey.correct||"";
+  }else{
+   const answer=answerKey.model_answer??answerKey.accepted_answer??"";
+   $("answerKey").value=typeof answer==="string"?answer:JSON.stringify(answer,null,2);
+  }
+  let rubric=question.scoring_rubric??{};
+  if(typeof rubric==="string"){
+   try{rubric=JSON.parse(rubric)}catch{rubric={instructions:rubric}}
+  }
+  $("qRubric").value=rubric?.instructions||"";
+ }
+ updateQuestionTypeUI();
+ if(question&&question.question_type==="mcq"){
+  // Re-apply the selected answer after the question-type controls are refreshed.
+  let answerKey=question.answer_key??{};
+  if(typeof answerKey==="string"){try{answerKey=JSON.parse(answerKey)}catch{answerKey={}}}
+  const choices=Array.isArray(question.options)?question.options:[];
+  const correctIndex=choices.findIndex(choice=>String(typeof choice==="string"?choice:choice.id)===String(answerKey?.correct));
+  const radios=[...$("optionsList").querySelectorAll('input[name="correctChoice"]')];
+  if(correctIndex>=0&&radios[correctIndex])radios[correctIndex].checked=true;
+ }
  $("questionFormPanel").classList.remove("hidden");
  document.body.classList.add("modal-open");
  $("qAssessmentLevel").focus();
@@ -520,6 +574,8 @@ function showQuestionForm(){
 function closeQuestionForm(){
  $("questionFormPanel").classList.add("hidden");
  document.body.classList.remove("modal-open");
+ editingQuestionId=null;
+ editingQuestionRecord=null;
  $("showQuestionFormButton").focus();
 }
 
@@ -650,15 +706,23 @@ async function saveQuestion(){
    difficulty:$("qDifficulty").value,
    topic:$("qTopic").value.trim()||null,
    explanation:null,
-   is_active:true,
-   created_by:userData.user.id,
-   question_data:{},
+   is_active:editingQuestionRecord?Boolean(editingQuestionRecord.is_active):true,
    answer_key:answerKey,
    scoring_rubric:rubric?{instructions:rubric}:null
   };
-  const {error}=await db.from("skill_placement_question_bank").insert(payload);
-  if(error)throw error;
-  showMessage("Question saved successfully.");
+  let saveError;
+  if(editingQuestionId){
+   const {error}=await db.from("skill_placement_question_bank").update(payload)
+    .eq("id",editingQuestionId).eq("skill_id",skillId);
+   saveError=error;
+  }else{
+   payload.created_by=userData.user.id;
+   payload.question_data={};
+   const {error}=await db.from("skill_placement_question_bank").insert(payload);
+   saveError=error;
+  }
+  if(saveError)throw saveError;
+  showMessage(editingQuestionId?"Question updated successfully.":"Question saved successfully.");
   resetQuestionForm();
   closeQuestionForm();
   await loadQuestions();
@@ -669,6 +733,11 @@ async function saveQuestion(){
  }
 }
 function resetQuestionForm(){
+ editingQuestionId=null;
+ editingQuestionRecord=null;
+ $("questionFormEyebrow").textContent="New question";
+ $("questionFormTitle").textContent="Add a Question";
+ $("saveQuestionButton").textContent="Save Question";
  $("qText").value="";
  $("qMarks").value="1";
  $("qTopic").value="";
@@ -685,7 +754,7 @@ async function loadQuestions(){
  if(!selectedSkillId){list.textContent="Choose a skill to view its questions.";return;}
  list.textContent="Loading questions...";
  const {data,error}=await db.from("skill_placement_question_bank")
-  .select("id,skill_id,assessment_level_id,question_text,question_type,marks,difficulty,topic,is_active,material_id,created_at")
+  .select("id,skill_id,assessment_level_id,question_text,question_type,options,answer_key,scoring_rubric,marks,difficulty,topic,is_active,material_id,created_at")
   .eq("skill_id",selectedSkillId)
   .order("created_at",{ascending:false})
   .limit(150);
@@ -711,7 +780,10 @@ async function loadQuestions(){
   item.append(top,tags);
   [assessmentLevel?assessmentLevelLabel(assessmentLevel):"Level "+q.assessment_level_id,
    typeLabel(q.question_type),String(q.difficulty||"").replace(/^./,c=>c.toUpperCase()),q.marks+" "+(Number(q.marks)===1?"Mark":"Marks")]
-   .filter(Boolean).forEach(value=>{const tag=document.createElement("span");tag.className="tag";tag.textContent=value;tags.appendChild(tag);});
+   .filter(Boolean).forEach((value,index)=>{
+    if(index>0){const separator=document.createElement("span");separator.className="tag-separator";separator.textContent="·";tags.appendChild(separator);}
+    const tag=document.createElement("span");tag.className="tag";tag.textContent=value;tags.appendChild(tag);
+   });
 
   // Normalize Markdown markers even when the database value contains repeated escape slashes.
   const raw=String(q.question_text||"")
@@ -744,9 +816,13 @@ async function loadQuestions(){
   const footer=document.createElement("div");footer.className="question-card-footer";
   const statusText=document.createElement("span");statusText.className="small-note";statusText.textContent="Question Bank Entry";
   const actions=document.createElement("div");actions.className="actions";
+  const edit=document.createElement("button");edit.className="secondary";edit.textContent="Edit";
+  edit.onclick=()=>showQuestionForm(q);
   const toggle=document.createElement("button");toggle.className=q.is_active?"danger":"secondary";
   toggle.textContent=q.is_active?"Deactivate":"Activate";toggle.onclick=()=>toggleQuestion(q);
-  actions.appendChild(toggle);footer.append(statusText,actions);item.appendChild(footer);list.appendChild(item);
+  const remove=document.createElement("button");remove.className="danger";remove.textContent="Delete";
+  remove.onclick=()=>deleteQuestion(q);
+  actions.append(edit,toggle,remove);footer.append(statusText,actions);item.appendChild(footer);list.appendChild(item);
  });
 }
 async function toggleQuestion(question){
@@ -758,6 +834,18 @@ async function toggleQuestion(question){
   return;
  }
  showMessage("Question status updated.");
+ await loadQuestions();
+}
+async function deleteQuestion(question){
+ const label=String(question.question_text||"Question").replace(/\s+/g," ").trim().slice(0,100);
+ if(!confirm("Delete this question permanently?\n\n"+label+"\n\nThis cannot be undone."))return;
+ const {error}=await db.from("skill_placement_question_bank")
+  .delete().eq("id",question.id).eq("skill_id",selectedSkillId);
+ if(error){
+  showMessage("Could not delete question: "+error.message,"error");
+  return;
+ }
+ showMessage("Question deleted successfully.");
  await loadQuestions();
 }
 
