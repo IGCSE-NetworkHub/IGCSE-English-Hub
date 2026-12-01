@@ -199,7 +199,7 @@ footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
     </div>
     <div class="bank-summary" id="bankSummary">Loading question bank...</div>
     <div class="bank-filters">
-     <div class="bank-search-wrap"><label for="bankSearch">Search questions</label><input id="bankSearch" type="search" placeholder="Search question, passage or topic..."></div>
+     <div class="bank-search-wrap"><label for="bankSearch">Search questions</label><input id="bankSearch" type="search" placeholder="Search question, passage, topic or answer choice..."></div>
      <div><label for="bankLevelFilter">CEFR Level</label><select id="bankLevelFilter"><option value="">All Levels</option></select></div>
      <div><label for="bankTypeFilter">Question Type</label><select id="bankTypeFilter"><option value="">All Types</option></select></div>
      <div><label for="bankDifficultyFilter">Difficulty</label><select id="bankDifficultyFilter"><option value="">All Difficulties</option><option value="easy">Easy</option><option value="moderate">Moderate</option><option value="hard">Hard</option></select></div>
@@ -843,26 +843,61 @@ async function loadQuestions(){
  let query=db.from("skill_placement_question_bank")
   .select("id,skill_id,assessment_level_id,question_text,question_type,options,answer_key,scoring_rubric,marks,difficulty,topic,is_active,material_id,created_at",{count:"exact"})
   .eq("skill_id",selectedSkillId);
- const search=$("bankSearch").value.trim().replace(/[,%()]/g," ").replace(/\s+/g," ").trim();
- if(search){
-  const matchingMaterialIds=materials
-   .filter(material=>String(material.title||"").toLowerCase().includes(search.toLowerCase()))
-   .map(material=>Number(material.id))
-   .filter(id=>Number.isSafeInteger(id)&&id>0);
-  const searchConditions=["question_text.ilike.%"+search+"%","topic.ilike.%"+search+"%"];
-  if(matchingMaterialIds.length)searchConditions.push("material_id.in.("+matchingMaterialIds.join(",")+")");
-  query=query.or(searchConditions.join(","));
- }
+ const search=$("bankSearch").value.trim().replace(/\s+/g," ");
  const level=$("bankLevelFilter").value,type=$("bankTypeFilter").value,difficulty=$("bankDifficultyFilter").value,status=$("bankStatusFilter").value;
  if(level)query=query.eq("assessment_level_id",Number(level));
  if(type)query=query.eq("question_type",type);
  if(difficulty)query=query.eq("difficulty",difficulty);
  if(status!=="")query=query.eq("is_active",status==="true");
+
  const from=bankPage*bankPageSize;
- const {data,error,count}=await query.order("created_at",{ascending:false}).range(from,from+bankPageSize-1);
+ let data=[],error=null,count=0;
+
+ if(search){
+  // Search the complete filtered skill bank so option matches are not missed
+  // on later pages. Fetch in batches to respect the Supabase row limit.
+  const allMatches=[];
+  const batchSize=1000;
+  let offset=0;
+  while(true){
+   const result=await query.order("created_at",{ascending:false}).range(offset,offset+batchSize-1);
+   if(result.error){error=result.error;break;}
+   const batch=result.data||[];
+   if(offset===0)count=result.count||0;
+   allMatches.push(...batch);
+   if(batch.length<batchSize)break;
+   offset+=batchSize;
+  }
+  if(!error){
+   const needle=search.toLocaleLowerCase();
+   const matchingMaterialIds=new Set(materials
+    .filter(material=>String(material.title||"").toLocaleLowerCase().includes(needle))
+    .map(material=>Number(material.id)));
+   const searchableText=value=>String(value??"").toLocaleLowerCase();
+   const matches=allMatches.filter(question=>{
+    const options=Array.isArray(question.options)?question.options:[];
+    const optionMatch=options.some(option=>{
+     const optionText=typeof option==="string"?option:option?.text;
+     return searchableText(optionText).includes(needle);
+    });
+    return searchableText(question.question_text).includes(needle)
+     ||searchableText(question.topic).includes(needle)
+     ||optionMatch
+     ||matchingMaterialIds.has(Number(question.material_id));
+   });
+   bankTotalCount=matches.length;
+   data=matches.slice(from,from+bankPageSize);
+  }
+ }else{
+  const result=await query.order("created_at",{ascending:false}).range(from,from+bankPageSize-1);
+  data=result.data||[];
+  error=result.error;
+  count=result.count||0;
+  bankTotalCount=count;
+ }
+
  if(error){list.textContent="Could not load questions: "+error.message;return;}
- if((count||0)>0 && from>=(count||0) && bankPage>0){bankPage=Math.max(0,Math.ceil((count||0)/bankPageSize)-1);return loadQuestions();}
- bankTotalCount=count||0;
+ if(bankTotalCount>0 && from>=bankTotalCount && bankPage>0){bankPage=Math.max(0,Math.ceil(bankTotalCount/bankPageSize)-1);return loadQuestions();}
  $("bankResultCount").textContent=bankTotalCount+" question"+(bankTotalCount===1?"":"s")+" found";
  $("bankSummary").textContent=bankTotalCount+" matching question"+(bankTotalCount===1?"":"s")+" · Showing up to "+bankPageSize+" per page";
  list.replaceChildren();
