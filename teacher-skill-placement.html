@@ -844,7 +844,15 @@ async function loadQuestions(){
   .select("id,skill_id,assessment_level_id,question_text,question_type,options,answer_key,scoring_rubric,marks,difficulty,topic,is_active,material_id,created_at",{count:"exact"})
   .eq("skill_id",selectedSkillId);
  const search=$("bankSearch").value.trim().replace(/[,%()]/g," ").replace(/\s+/g," ").trim();
- if(search)query=query.or("question_text.ilike.%"+search+"%,topic.ilike.%"+search+"%");
+ if(search){
+  const matchingMaterialIds=materials
+   .filter(material=>String(material.title||"").toLowerCase().includes(search.toLowerCase()))
+   .map(material=>Number(material.id))
+   .filter(id=>Number.isSafeInteger(id)&&id>0);
+  const searchConditions=["question_text.ilike.%"+search+"%","topic.ilike.%"+search+"%"];
+  if(matchingMaterialIds.length)searchConditions.push("material_id.in.("+matchingMaterialIds.join(",")+")");
+  query=query.or(searchConditions.join(","));
+ }
  const level=$("bankLevelFilter").value,type=$("bankTypeFilter").value,difficulty=$("bankDifficultyFilter").value,status=$("bankStatusFilter").value;
  if(level)query=query.eq("assessment_level_id",Number(level));
  if(type)query=query.eq("question_type",type);
