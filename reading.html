@@ -107,7 +107,6 @@ label{font-weight:700;display:block;margin-top:15px}
   margin:18px 0;
 }
 .question h3{margin-top:0}
-.question-number{font-weight:700;color:var(--accent)}
 .option{
   display:flex;
   align-items:flex-start;
@@ -187,7 +186,6 @@ footer{
     </p>
 
     <div id="testInformation"></div>
-
     <div id="paymentInformation"></div>
 
     <div id="paymentFormSection" class="hidden">
@@ -198,16 +196,11 @@ footer{
       </p>
 
       <label for="receiptFile">Payment receipt</label>
-      <input
-        type="file"
-        id="receiptFile"
-        accept="image/jpeg,image/png,image/webp,application/pdf"
-      >
+      <input type="file" id="receiptFile"
+        accept="image/jpeg,image/png,image/webp,application/pdf">
 
       <div class="actions">
-        <button id="uploadReceiptBtn" type="button">
-          Upload Receipt
-        </button>
+        <button id="uploadReceiptBtn" type="button">Upload Receipt</button>
       </div>
     </div>
 
@@ -263,7 +256,6 @@ footer{
 <script>
 "use strict";
 
-/* SUPABASE CONFIGURATION */
 const SUPABASE_URL =
   "https://knazqfrjzgkqavnhzjwq.supabase.co";
 
@@ -277,7 +269,6 @@ const db = window.supabase.createClient(
   SUPABASE_KEY
 );
 
-/* PAGE STATE */
 let currentUser = null;
 let readingSkill = null;
 let placementOptions = [];
@@ -291,7 +282,6 @@ let saveTimer = null;
 let saveQueue = Promise.resolve();
 let isSubmitting = false;
 
-/* ELEMENTS */
 const $ = id => document.getElementById(id);
 
 function showMessage(message, type = "") {
@@ -310,15 +300,9 @@ function showMain() {
 }
 
 function showSection(name) {
-  $("overviewSection").classList.toggle(
-    "hidden", name !== "overview"
-  );
-  $("attemptSection").classList.toggle(
-    "hidden", name !== "attempt"
-  );
-  $("statusSection").classList.toggle(
-    "hidden", name !== "status"
-  );
+  $("overviewSection").classList.toggle("hidden", name !== "overview");
+  $("attemptSection").classList.toggle("hidden", name !== "attempt");
+  $("statusSection").classList.toggle("hidden", name !== "status");
 }
 
 function formatMoney(value) {
@@ -409,10 +393,18 @@ async function refreshPageData() {
         return;
       }
 
+      if(latestAttempt.attempt_status === "failed") {
+        currentAttemptId = null;
+        currentDeadline = null;
+        renderOverview();
+        return;
+      }
+
       displayAttemptStatus(latestAttempt);
       return;
     }
 
+    currentAttemptId = null;
     renderOverview();
 
   } catch(error) {
@@ -425,7 +417,8 @@ function renderOverview() {
   showSection("overview");
 
   const publishedTests = placementOptions.filter(
-    item => item.test_id !== null
+    item => item.test_id !== null &&
+            item.test_id !== undefined
   );
 
   if(!publishedTests.length) {
@@ -456,34 +449,20 @@ function renderOverview() {
     ? paymentRecords[0]
     : null;
 
-  const pendingPayment = latestPayment &&
-    latestPayment.payment_status === "pending";
-
   const approvedOption = publishedTests.find(
-    item => item.payment_id !== null
+    item => item.payment_id !== null &&
+            item.payment_id !== undefined
   );
 
   $("paymentInformation").replaceChildren();
-
-  if(pendingPayment) {
-    const box = document.createElement("div");
-    box.className = "notice warning";
-    box.textContent =
-      "Your payment receipt has been submitted and is awaiting teacher approval.";
-    $("paymentInformation").append(box);
-
-    $("paymentFormSection").classList.add("hidden");
-    $("startSection").classList.add("hidden");
-    return;
-  }
 
   if(approvedOption) {
     const box = document.createElement("div");
     box.className = "notice success";
     box.textContent =
       "Your payment has been approved. You can now start your assessment.";
-    $("paymentInformation").append(box);
 
+    $("paymentInformation").append(box);
     $("paymentFormSection").classList.add("hidden");
     $("startSection").classList.remove("hidden");
 
@@ -491,23 +470,44 @@ function renderOverview() {
       approvedOption.test_id,
       approvedOption.payment_id
     );
+
     return;
   }
 
-  if(latestPayment && latestPayment.payment_status === "rejected") {
+  if(latestPayment &&
+     latestPayment.payment_status === "pending") {
+
+    const box = document.createElement("div");
+    box.className = "notice warning";
+    box.textContent =
+      "Your payment receipt has been submitted and is awaiting teacher approval.";
+
+    $("paymentInformation").append(box);
+    $("paymentFormSection").classList.add("hidden");
+    $("startSection").classList.add("hidden");
+    return;
+  }
+
+  if(latestPayment &&
+     latestPayment.payment_status === "rejected") {
+
     const box = document.createElement("div");
     box.className = "notice error";
     box.textContent =
       "Your previous payment request was rejected. " +
       (latestPayment.teacher_note || "You may submit a new receipt.");
+
     $("paymentInformation").append(box);
+
   } else if(latestPayment &&
             latestPayment.payment_status === "approved") {
+
     const box = document.createElement("div");
     box.className = "notice warning";
     box.textContent =
       "Your previous approved payment has already been used for an assessment. " +
       "A new paid attempt requires a new payment.";
+
     $("paymentInformation").append(box);
   }
 
@@ -558,6 +558,8 @@ async function uploadReceipt() {
   button.disabled = true;
   button.textContent = "Uploading...";
 
+  let uploadedPath = null;
+
   try {
     const safeName = file.name
       .replace(/[^a-zA-Z0-9._-]/g,"_")
@@ -577,6 +579,8 @@ async function uploadReceipt() {
 
     if(uploadError) throw uploadError;
 
+    uploadedPath = path;
+
     await callRpc(
       "create_skill_placement_payment_request",
       {
@@ -585,7 +589,9 @@ async function uploadReceipt() {
       }
     );
 
+    uploadedPath = null;
     $("receiptFile").value = "";
+
     showMessage(
       "Your receipt has been uploaded and your payment request has been submitted.",
       "success"
@@ -594,6 +600,16 @@ async function uploadReceipt() {
     await refreshPageData();
 
   } catch(error) {
+    if(uploadedPath) {
+      try {
+        await db.storage
+          .from(RECEIPT_BUCKET)
+          .remove([uploadedPath]);
+      } catch(cleanupError) {
+        console.error("Receipt cleanup failed:", cleanupError);
+      }
+    }
+
     showError(error,"Could not submit your payment receipt.");
   } finally {
     button.disabled = false;
@@ -625,7 +641,6 @@ async function startAssessment(testId,paymentId) {
     );
 
     currentAttemptId = attemptId;
-
     await loadAttempt(attemptId);
 
   } catch(error) {
@@ -682,10 +697,7 @@ async function loadAttempt(attemptId) {
 
     renderQuestions();
 
-    $("overviewSection").classList.add("hidden");
-    $("statusSection").classList.add("hidden");
-    $("attemptSection").classList.remove("hidden");
-
+    showSection("attempt");
     $("attemptTitle").textContent = "Reading Placement Assessment";
 
     startTimer();
@@ -741,15 +753,13 @@ function renderQuestions() {
 }
 
 function addAnswerListener(element,questionId) {
-  element.addEventListener("input",() => {
+  const update = () => {
     answers[String(questionId)] = element.value;
     scheduleSave();
-  });
+  };
 
-  element.addEventListener("change",() => {
-    answers[String(questionId)] = element.value;
-    scheduleSave();
-  });
+  element.addEventListener("input",update);
+  element.addEventListener("change",update);
 }
 
 function renderMCQ(card,question,savedValue) {
@@ -823,7 +833,16 @@ function scheduleSave() {
   clearTimeout(saveTimer);
 
   saveTimer = setTimeout(() => {
-    queueSave();
+    queueSave().catch(error => {
+      console.error("Automatic save failed:",error);
+
+      if(error.message !== "ASSESSMENT_EXPIRED") {
+        showMessage(
+          "Some answers could not be saved. Please keep this page open and try again.",
+          "error"
+        );
+      }
+    });
   },700);
 }
 
@@ -831,26 +850,39 @@ function queueSave() {
   const snapshot = {...answers};
   const attemptId = currentAttemptId;
 
-  saveQueue = saveQueue.then(async () => {
-    if(!attemptId || isSubmitting) return;
+  saveQueue = saveQueue
+    .catch(() => {})
+    .then(async () => {
+      if(!attemptId || isSubmitting) return;
 
-    const result = await callRpc(
-      "save_skill_placement_answers",
-      {
-        p_attempt_id:attemptId,
-        p_answers:snapshot
+      const result = await callRpc(
+        "save_skill_placement_answers",
+        {
+          p_attempt_id:attemptId,
+          p_answers:snapshot
+        }
+      );
+
+      if(result === "expired") {
+        stopTimer();
+
+        const rows = await callRpc(
+          "get_my_skill_placement_attempt_status",
+          {p_attempt_id:attemptId}
+        );
+
+        const status = rows && rows.length
+          ? rows[0].attempt_status
+          : "failed";
+
+        displayAttemptStatus({
+          attempt_id:attemptId,
+          attempt_status:status
+        });
+
+        throw new Error("ASSESSMENT_EXPIRED");
       }
-    );
-
-    if(result === "expired") {
-      stopTimer();
-      displayAttemptStatus({
-        attempt_id:attemptId,
-        attempt_status:"failed"
-      });
-      throw new Error("The assessment time has expired.");
-    }
-  });
+    });
 
   return saveQueue;
 }
@@ -928,7 +960,7 @@ async function submitAssessment() {
   try {
     clearTimeout(saveTimer);
 
-    await saveQueue;
+    await saveQueue.catch(() => {});
 
     const snapshot = {...answers};
 
@@ -941,10 +973,7 @@ async function submitAssessment() {
     );
 
     if(saveResult === "expired") {
-      displayAttemptStatus({
-        attempt_id:currentAttemptId,
-        attempt_status:"failed"
-      });
+      await checkExpiredAttempt();
       return;
     }
 
@@ -956,10 +985,7 @@ async function submitAssessment() {
     stopTimer();
 
     if(score === null) {
-      displayAttemptStatus({
-        attempt_id:currentAttemptId,
-        attempt_status:"failed"
-      });
+      await checkExpiredAttempt();
       return;
     }
 
