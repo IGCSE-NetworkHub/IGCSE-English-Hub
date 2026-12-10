@@ -1133,6 +1133,9 @@ function resetTemplateForm(){
 function openNewTemplate(){resetTemplateForm();showTemplateScreen("details");$("tplTitle").focus();}
 async function openTemplate(id){
  activeTemplate=templates.find(x=>Number(x.template_id)===Number(id));if(!activeTemplate)return;
+ // Always derive the active skill from the template being opened. This avoids
+ // using a stale skill selection when the workspace is reopened or deep-linked.
+ selectedSkillId=Number(activeTemplate.skill_id);
  $("templateId").value=activeTemplate.template_id;$("tplTitle").value=activeTemplate.title||"";$("tplDuration").value=activeTemplate.duration_minutes||45;$("tplQuestions").value=activeTemplate.total_questions||30;$("tplMarks").value=activeTemplate.total_marks||0;$("tplMode").value=activeTemplate.selection_mode;$("tplActive").value=String(activeTemplate.is_active);$("tplDescription").value=activeTemplate.description||"";
  $("editorTitle").textContent="Edit Template";$("archiveTemplateButton").classList.toggle("hidden",activeTemplate.is_archived);$("templateModeBadge").textContent=activeTemplate.selection_mode==="manual"?"Manual selection":"Random rules";
  const locked=Number(activeTemplate.generated_papers_count||0)>0;$("saveTemplateButton").disabled=locked;$("addTemplateQuestionButton").disabled=locked;$("addRuleButton").disabled=locked;
@@ -1159,9 +1162,35 @@ async function loadTemplateQuestions(){
  });
 }
 async function refreshBankPicker(){
- const data=await rpc("get_teacher_skill_placement_question_bank",{p_skill_id:selectedSkillId,p_assessment_level_id:null,p_difficulty:null,p_question_type:null,p_include_inactive:false});bankQuestions=data||[];
- const used=new Set((await rpc("get_teacher_skill_placement_template_questions",{p_template_id:activeTemplate.template_id})||[]).map(x=>Number(x.bank_question_id)));
- fillSelect($("bankQuestionPicker"),bankQuestions.filter(q=>q.is_active&&!used.has(Number(q.id))).map(q=>({value:q.id,label:"#"+q.id+" · "+String(q.question_text).slice(0,120)})),"Choose an active bank question");
+ clearNotify("buildMessage");
+ try{
+  if(!activeTemplate)throw new Error("Open a placement template first.");
+  const skillId=Number(activeTemplate.skill_id);
+  if(!Number.isFinite(skillId)||skillId<=0)throw new Error("The template has no valid skill_id.");
+  selectedSkillId=skillId;
+  fillSelect($("bankQuestionPicker"),[],"Loading active bank questions...");
+  const [data,templateRows]=await Promise.all([
+   rpc("get_teacher_skill_placement_question_bank",{p_skill_id:skillId,p_assessment_level_id:null,p_difficulty:null,p_question_type:null,p_include_inactive:false}),
+   rpc("get_teacher_skill_placement_template_questions",{p_template_id:activeTemplate.template_id})
+  ]);
+  bankQuestions=Array.isArray(data)?data:[];
+  const used=new Set((Array.isArray(templateRows)?templateRows:[]).map(x=>Number(x.bank_question_id)));
+  const available=bankQuestions.filter(q=>q.is_active===true&&!used.has(Number(q.id)));
+  fillSelect($("bankQuestionPicker"),available.map(q=>({id:q.id,label:"#"+q.id+" · "+String(q.question_text||"").slice(0,120)})),available.length?"Choose an active bank question":"No available active questions");
+  if(available.length){
+   notify(available.length+" active question(s) available for this template.","success","buildMessage");
+  }else if(bankQuestions.length){
+   notify("The bank returned "+bankQuestions.length+" active question(s), but they are already selected in this template.","info","buildMessage");
+  }else{
+   notify("The question-bank function returned 0 rows for skill_id "+skillId+". Check the active bank records and the function result.","error","buildMessage");
+  }
+  return available.length;
+ }catch(error){
+  bankQuestions=[];
+  fillSelect($("bankQuestionPicker"),[],"Could not load questions");
+  notify("Could not load active bank questions: "+(error?.message||String(error)),"error","buildMessage");
+  return 0;
+ }
 }
 async function addTemplateQuestion(){const id=Number($("bankQuestionPicker").value);if(!id)return notify("Choose a bank question first.","error","buildMessage");try{await rpc("teacher_add_question_to_placement_template",{p_template_id:activeTemplate.template_id,p_bank_question_id:id,p_sort_order:null});await loadTemplateQuestions();await refreshBankPicker();notify("Question added to template.","success","buildMessage");}catch(e){notify("Could not add question: "+e.message,"error","buildMessage");}}
 async function removeTemplateQuestion(id){if(!confirm("Remove this question from the template?"))return;try{await rpc("teacher_remove_question_from_placement_template",{p_template_id:activeTemplate.template_id,p_bank_question_id:id});await loadTemplateQuestions();await refreshBankPicker();}catch(e){notify("Could not remove question: "+e.message,"error","buildMessage");}}
@@ -1298,7 +1327,7 @@ $("resetQuestionButton").addEventListener("click",resetQuestionForm);
 /* Placement Templates and Generated Papers */
 $("newTemplateButton").addEventListener("click",openNewTemplate);
 $("closeEditorButton").addEventListener("click",()=>showTemplateScreen("list"));
-$("toQuestionSelectionButton").addEventListener("click",()=>{if(!activeTemplate)return notify("Save the template first.","error");showTemplateScreen("selection");});
+$("toQuestionSelectionButton").addEventListener("click",async()=>{if(!activeTemplate)return notify("Save the template first.","error");showTemplateScreen("selection");if(activeTemplate.selection_mode==="manual")await refreshBankPicker();});
 $("backToTemplateDetailsButton").addEventListener("click",()=>showTemplateScreen("details"));
 $("toGeneratedPapersButton").addEventListener("click",async()=>{await loadPapers();showTemplateScreen("papers");});
 $("backToQuestionSelectionButton").addEventListener("click",()=>showTemplateScreen("selection"));
@@ -1306,7 +1335,7 @@ $("backToGeneratedPapersButton").addEventListener("click",()=>showTemplateScreen
 $("saveTemplateButton").addEventListener("click",saveTemplate);
 $("archiveTemplateButton").addEventListener("click",async()=>{if(!activeTemplate||!confirm("Archive this template?"))return;try{await rpc("teacher_set_skill_placement_template_archive",{p_template_id:activeTemplate.template_id,p_is_archived:true});showTemplateScreen("list");await loadTemplates();notify("Template archived.");}catch(e){notify("Could not archive template: "+e.message,"error");}});
 $("addTemplateQuestionButton").addEventListener("click",addTemplateQuestion);
-$("refreshBankPickerButton").addEventListener("click",refreshBankPicker);
+$("refreshBankPickerButton").addEventListener("click",async()=>{const button=$("refreshBankPickerButton");button.disabled=true;try{await refreshBankPicker();}finally{button.disabled=false;}});
 $("addRuleButton").addEventListener("click",addRule);
 $("generatePaperButton").addEventListener("click",generatePaper);
 $("refreshTemplatesButton").addEventListener("click",loadTemplates);
