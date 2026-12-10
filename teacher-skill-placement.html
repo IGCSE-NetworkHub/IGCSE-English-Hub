@@ -1203,18 +1203,58 @@ async function addRule(){const level=Number($("ruleLevel").value),count=Number($
 async function editRule(r){const value=prompt("Enter the new question count for this rule:",String(r.question_count));if(value===null)return;const count=Number(value);if(!Number.isInteger(count)||count<=0)return notify("Enter a positive whole number.","error","buildMessage");try{await rpc("teacher_update_placement_template_rule",{p_rule_id:r.id,p_assessment_level_id:r.assessment_level_id,p_difficulty:r.difficulty,p_question_type:r.question_type,p_question_count:count});await loadTemplates();activeTemplate=templates.find(x=>Number(x.template_id)===Number(activeTemplate.template_id));await loadTemplateRules();}catch(e){notify("Could not update rule: "+e.message,"error","buildMessage");}}
 async function removeRule(id){if(!confirm("Remove this distribution rule?"))return;try{await rpc("teacher_remove_placement_template_rule",{p_rule_id:id});await loadTemplates();activeTemplate=templates.find(x=>Number(x.template_id)===Number(activeTemplate.template_id));await loadTemplateRules();}catch(e){notify("Could not remove rule: "+e.message,"error","buildMessage");}}
 async function generatePaper(){
- clearNotify("buildMessage");try{
-  const templateId=Number(activeTemplate?.template_id);if(!templateId)throw new Error("Open a template first.");
-  await loadTemplates();activeTemplate=templates.find(x=>Number(x.template_id)===templateId);if(!activeTemplate)throw new Error("Template could not be reloaded.");
+ const button=$("generatePaperButton");
+ if(button.disabled)return;
+ button.disabled=true;
+ const originalLabel=button.textContent;
+ button.textContent="Generating...";
+ clearNotify("buildMessage");
+ try{
+  const templateId=Number(activeTemplate?.template_id);
+  if(!templateId)throw new Error("Open a template first.");
+  await loadTemplates();
+  activeTemplate=templates.find(x=>Number(x.template_id)===templateId);
+  if(!activeTemplate)throw new Error("Template could not be reloaded.");
   const sum=(activeTemplate.distribution_rules||[]).reduce((n,r)=>n+Number(r.question_count||0),0);
   if(activeTemplate.selection_mode==="random"&&sum!==Number(activeTemplate.total_questions))throw new Error("Random rule counts must add up to exactly "+activeTemplate.total_questions+". Current total: "+sum+".");
   if(activeTemplate.selection_mode==="manual"&&Number(activeTemplate.bank_questions_count)!==Number(activeTemplate.total_questions))throw new Error("Select exactly "+activeTemplate.total_questions+" questions. Currently selected: "+activeTemplate.bank_questions_count+".");
   await rpc("teacher_update_skill_placement_template",{p_template_id:activeTemplate.template_id,p_skill_id:activeTemplate.skill_id,p_title:activeTemplate.title,p_description:activeTemplate.description,p_duration_minutes:activeTemplate.duration_minutes,p_total_questions:activeTemplate.total_questions,p_total_marks:activeTemplate.total_marks,p_selection_mode:activeTemplate.selection_mode,p_configuration:activeTemplate.configuration||{}});
-  const id=await rpc("generate_skill_placement_paper",{p_template_id:activeTemplate.template_id});
-  notify("Paper generated successfully. Paper ID: "+id,"success","buildMessage");await loadTemplates();activeTemplate=templates.find(x=>Number(x.template_id)===templateId);await loadPapers();showTemplateScreen("papers");
- }catch(e){notify("Could not generate paper: "+e.message,"error","buildMessage");}
+  const generatedPaperId=await rpc("generate_skill_placement_paper",{p_template_id:activeTemplate.template_id});
+  if(generatedPaperId===null||generatedPaperId===undefined||generatedPaperId==="")throw new Error("The generation function returned no paper ID. No success can be confirmed.");
+  await loadTemplates();
+  activeTemplate=templates.find(x=>Number(x.template_id)===templateId);
+  if(!activeTemplate)throw new Error("The paper-generation request returned, but the template could not be reloaded.");
+  const loaded=await loadPapers();
+  if(!loaded)throw new Error("The generation request returned paper ID "+generatedPaperId+", but the generated-papers list could not be refreshed. Check the error shown above.");
+  const confirmed=papers.some(p=>String(p.paper_id)===String(generatedPaperId));
+  if(!confirmed)throw new Error("The generation function returned paper ID "+generatedPaperId+", but that paper was not returned by the generated-papers list. The page will stay here rather than showing an unverified success.");
+  notify("Paper generated and confirmed in the generated-papers list. Paper ID: "+generatedPaperId,"success","buildMessage");
+  showTemplateScreen("papers");
+ }catch(e){
+  const message="Could not generate paper: "+(e?.message||String(e));
+  notify(message,"error","buildMessage");
+  showMessage(message,"error");
+ }finally{
+  button.disabled=false;
+  button.textContent=originalLabel;
+ }
 }
-async function loadPapers(){if(!activeTemplate){$("paperList").textContent="Select a template to view generated papers.";return;}papers=await rpc("get_teacher_skill_placement_generated_papers_v2",{p_template_id:activeTemplate.template_id})||[];renderPapers();}
+async function loadPapers(){
+ const box=$("paperList");
+ if(!activeTemplate){box.textContent="Select a template to view generated papers.";papers=[];return false;}
+ box.textContent="Loading generated papers...";
+ try{
+  const result=await rpc("get_teacher_skill_placement_generated_papers_v2",{p_template_id:activeTemplate.template_id});
+  papers=Array.isArray(result)?result:[];
+  renderPapers();
+  return true;
+ }catch(error){
+  papers=[];
+  box.textContent="Could not load generated papers: "+(error?.message||String(error));
+  showMessage("Could not refresh generated papers: "+(error?.message||String(error)),"error");
+  return false;
+ }
+}
 function renderPapers(){
  const box=$("paperList");box.replaceChildren();
  if(!papers.length){box.textContent="No papers generated for this template yet.";return;}
@@ -1340,7 +1380,20 @@ $("addRuleButton").addEventListener("click",addRule);
 $("generatePaperButton").addEventListener("click",generatePaper);
 $("refreshTemplatesButton").addEventListener("click",loadTemplates);
 $("refreshTemplateDetailsButton").addEventListener("click",async()=>{if(!activeTemplate)return;const id=activeTemplate.template_id;await loadTemplates();await openTemplate(id);});
-$("refreshPapersButton").addEventListener("click",loadPapers);
+$("refreshPapersButton").addEventListener("click",async()=>{
+ const button=$("refreshPapersButton");
+ if(button.disabled)return;
+ button.disabled=true;
+ const originalLabel=button.textContent;
+ button.textContent="Refreshing...";
+ try{
+  const loaded=await loadPapers();
+  if(loaded)showMessage("Generated papers refreshed.","success");
+ }finally{
+  button.disabled=false;
+  button.textContent=originalLabel;
+ }
+});
 $("closeAssignModal").addEventListener("click",()=>$("assignModal").classList.add("hidden"));
 $("studentSearch").addEventListener("input",renderStudentChoices);
 $("confirmAssignButton").addEventListener("click",assignPaper);
