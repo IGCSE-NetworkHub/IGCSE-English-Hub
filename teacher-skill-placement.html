@@ -1185,7 +1185,7 @@ async function generatePaper(){
   notify("Paper generated successfully. Paper ID: "+id,"success","buildMessage");await loadTemplates();activeTemplate=templates.find(x=>Number(x.template_id)===templateId);await loadPapers();showTemplateScreen("papers");
  }catch(e){notify("Could not generate paper: "+e.message,"error","buildMessage");}
 }
-async function loadPapers(){if(!activeTemplate){$("paperList").textContent="Select a template to view generated papers.";return;}papers=await rpc("get_teacher_skill_placement_generated_papers",{p_template_id:activeTemplate.template_id})||[];renderPapers();}
+async function loadPapers(){if(!activeTemplate){$("paperList").textContent="Select a template to view generated papers.";return;}papers=await rpc("get_teacher_skill_placement_generated_papers_v2",{p_template_id:activeTemplate.template_id})||[];renderPapers();}
 function renderPapers(){
  const box=$("paperList");box.replaceChildren();
  if(!papers.length){box.textContent="No papers generated for this template yet.";return;}
