@@ -1,17 +1,15 @@
+
 <!DOCTYPE html>
 <html lang="en">
 
 <head>
-
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>My Course - IGCSE English Hub</title>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <style>
-
         * {
             box-sizing: border-box;
         }
@@ -130,73 +128,6 @@
             background: #312e81;
         }
 
-        /* STORY */
-
-        .story-section {
-            margin-top: 55px;
-        }
-
-        .story-header {
-            background: linear-gradient(135deg, #312e81, #1e40af);
-            color: white;
-            padding: 30px;
-            border-radius: 20px;
-            text-align: center;
-            margin-bottom: 25px;
-        }
-
-        .story-header .icon {
-            font-size: 55px;
-        }
-
-        .story-header h2 {
-            margin: 10px 0;
-            font-size: 28px;
-        }
-
-        .story-header p {
-            margin: 0;
-            opacity: 0.9;
-        }
-
-        .chapter-card {
-            background: white;
-            border-radius: 20px;
-            padding: 28px 20px;
-            text-align: center;
-            border: 1px solid #e5e7eb;
-            box-shadow: 0 5px 18px rgba(0,0,0,0.07);
-            transition: 0.25s;
-        }
-
-        .chapter-card:hover {
-            transform: translateY(-6px);
-            box-shadow: 0 12px 28px rgba(0,0,0,0.12);
-        }
-
-        .chapter-icon {
-            font-size: 52px;
-            margin-bottom: 12px;
-        }
-
-        .chapter-number {
-            font-size: 20px;
-            font-weight: bold;
-            color: #1e3a8a;
-            margin-bottom: 10px;
-        }
-
-        .chapter-name {
-            font-size: 17px;
-            font-weight: bold;
-            color: #334155;
-            line-height: 1.4;
-            min-height: 48px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
         .loading {
             text-align: center;
             padding: 30px;
@@ -228,7 +159,6 @@
         }
 
         @media (max-width: 600px) {
-
             header h1 {
                 font-size: 27px;
             }
@@ -240,33 +170,22 @@
             .cards {
                 grid-template-columns: 1fr;
             }
-
         }
-
     </style>
-
 </head>
-
 
 <body>
 
-
 <header>
-
     <h1>📚 My Course</h1>
-
     <p>IGCSE English Hub</p>
-
 </header>
 
-
 <div class="container">
-
 
     <!-- STUDENT WELCOME -->
 
     <div class="welcome-box">
-
         <h2 id="welcome">
             Welcome!
         </h2>
@@ -274,79 +193,31 @@
         <p id="yearTitle">
             Loading your course...
         </p>
-
     </div>
-
 
     <!-- COURSE UNITS -->
 
     <div class="section-title">
-
         <h2>📘 Course Units</h2>
 
         <p>
             Your English course units
         </p>
-
     </div>
 
-
     <div id="unitsContainer" class="cards">
-
         <div class="loading">
             Loading units...
         </div>
-
     </div>
-
-
-    <!-- STORY -->
-
-    <div class="story-section">
-
-
-        <div class="story-header">
-
-            <div class="icon">
-                📖
-            </div>
-
-            <h2>
-                The Story
-            </h2>
-
-            <p>
-                Read the story chapter by chapter.
-            </p>
-
-        </div>
-
-
-        <div id="storyContainer" class="cards">
-
-            <div class="loading">
-                Loading chapters...
-            </div>
-
-        </div>
-
-
-    </div>
-
 
 </div>
 
-
 <footer>
-
     © 2026 IGCSE English Hub — All Rights Reserved
-
 </footer>
 
-
-
 <script>
-
 
 /* =========================================
    SUPABASE
@@ -366,46 +237,12 @@ const supabaseClient =
 
 
 /* =========================================
-   CHAPTER NAMES
-========================================= */
-
-const chapterNames = {
-
-    1: "Shipwrecked and Alone",
-
-    2: "Returning to the Wreck",
-
-    3: "Building Projects",
-
-    4: "More Treasures from the Ship",
-
-    5: "Improving Our Home",
-
-    6: "Preparing for Winter",
-
-    7: "Giving Thanks for Our Blessings",
-
-    8: "The Stranded Whale",
-
-    9: "The Death of a Monster",
-
-    10: "Exploring the Island",
-
-    11: "Home Again",
-
-    12: "Jenny"
-
-};
-
-
-/* =========================================
    LOAD PAGE
 ========================================= */
 
 async function loadCourse() {
 
     try {
-
 
         /* =================================
            CHECK LOGIN
@@ -415,16 +252,12 @@ async function loadCourse() {
             data: sessionData
         } = await supabaseClient.auth.getSession();
 
-
         if (
             !sessionData ||
             !sessionData.session
         ) {
-
             window.location.href = "login.html";
-
             return;
-
         }
 
 
@@ -439,18 +272,15 @@ async function loadCourse() {
         } = await supabaseClient
             .rpc("get_my_student");
 
-
         console.log(
             "get_my_student result:",
             studentResult
         );
 
-
         console.log(
             "get_my_student error:",
             studentError
         );
-
 
         if (studentError) {
 
@@ -467,7 +297,6 @@ async function loadCourse() {
                 "Please try again.";
 
             return;
-
         }
 
 
@@ -477,7 +306,6 @@ async function loadCourse() {
 
         let student = null;
 
-
         if (
             Array.isArray(studentResult)
         ) {
@@ -485,10 +313,8 @@ async function loadCourse() {
             if (
                 studentResult.length > 0
             ) {
-
                 student =
                     studentResult[0];
-
             }
 
         } else {
@@ -497,7 +323,6 @@ async function loadCourse() {
                 studentResult;
 
         }
-
 
         if (!student) {
 
@@ -512,9 +337,7 @@ async function loadCourse() {
                 "Please log in again.";
 
             return;
-
         }
-
 
         console.log(
             "Student object:",
@@ -531,11 +354,9 @@ async function loadCourse() {
             student.name ||
             "Student";
 
-
         const studentGrade =
             student.grade ||
             student.year_group;
-
 
         if (!studentGrade) {
 
@@ -552,9 +373,7 @@ async function loadCourse() {
                 "Your year group could not be found.";
 
             return;
-
         }
-
 
         document.getElementById(
             "welcome"
@@ -562,7 +381,6 @@ async function loadCourse() {
             "Welcome, " +
             studentName +
             "!";
-
 
         document.getElementById(
             "yearTitle"
@@ -593,12 +411,10 @@ async function loadCourse() {
                 }
             );
 
-
         const unitsContainer =
             document.getElementById(
                 "unitsContainer"
             );
-
 
         if (unitsError) {
 
@@ -612,9 +428,7 @@ async function loadCourse() {
 
         } else {
 
-
             unitsContainer.innerHTML = "";
-
 
             if (
                 !units ||
@@ -629,20 +443,16 @@ async function loadCourse() {
 
             } else {
 
-
                 units.forEach(
                     function(unit) {
-
 
                         const card =
                             document.createElement(
                                 "div"
                             );
 
-
                         card.className =
                             "card";
-
 
                         card.innerHTML = `
 
@@ -667,11 +477,9 @@ async function loadCourse() {
 
                         `;
 
-
                         unitsContainer.appendChild(
                             card
                         );
-
 
                     }
                 );
@@ -680,160 +488,17 @@ async function loadCourse() {
 
         }
 
-
-        /* =================================
-           LOAD STORY
-        ================================= */
-
-        const {
-            data: chapters,
-            error: chaptersError
-        } = await supabaseClient
-            .from("story_chapters")
-            .select("*")
-            .eq(
-                "year_group",
-                studentGrade
-            )
-            .order(
-                "chapter_number",
-                {
-                    ascending: true
-                }
-            );
-
-
-        const storyContainer =
-            document.getElementById(
-                "storyContainer"
-            );
-
-
-        if (chaptersError) {
-
-            console.error(chaptersError);
-
-            storyContainer.innerHTML = `
-                <div class="error">
-                    Unable to load story chapters.
-                </div>
-            `;
-
-            return;
-
-        }
-
-
-        storyContainer.innerHTML = "";
-
-
-        if (
-            !chapters ||
-            chapters.length === 0
-        ) {
-
-            storyContainer.innerHTML = `
-                <div class="message">
-                    No story chapters have been added yet.
-                </div>
-            `;
-
-        } else {
-
-
-            chapters.forEach(
-                function(chapter) {
-
-
-                    const number =
-                        Number(
-                            chapter.chapter_number
-                        );
-
-
-                    const title =
-                        chapterNames[number] ||
-                        chapter.title ||
-                        "Untitled Chapter";
-
-
-                    let page;
-
-
-                    if (number === 1) {
-
-                        page =
-                            "story.html";
-
-                    } else {
-
-                        page =
-                            "story" +
-                            number +
-                            ".html";
-
-                    }
-
-
-                    const card =
-                        document.createElement(
-                            "div"
-                        );
-
-
-                    card.className =
-                        "chapter-card";
-
-
-                    card.innerHTML = `
-
-                        <a
-                            href="${page}"
-                            style="text-decoration:none; color:inherit;"
-                        >
-
-                            <div class="chapter-icon">
-                                📖
-                            </div>
-
-                            <div class="chapter-number">
-                                Chapter ${number}
-                            </div>
-
-                            <div class="chapter-name">
-                                ${title}
-                            </div>
-
-                        </a>
-
-                    `;
-
-
-                    storyContainer.appendChild(
-                        card
-                    );
-
-
-                }
-            );
-
-        }
-
-
     } catch (error) {
-
 
         console.error(
             "Page error:",
             error
         );
 
-
         document.getElementById(
             "welcome"
         ).textContent =
             "Something went wrong.";
-
 
         document.getElementById(
             "yearTitle"
@@ -853,7 +518,5 @@ loadCourse();
 
 </script>
 
-
 </body>
-
 </html>
