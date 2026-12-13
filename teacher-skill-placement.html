@@ -141,24 +141,31 @@ footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
 @media(max-width:650px){.bank-question-row{gap:6px;padding:9px 8px}.bank-question-number{flex-basis:27px}.bank-question-tools{gap:3px}.bank-question-tools button{padding:6px;font-size:10px}.preview-side-modal{padding:7px}.preview-side-modal .question-preview-card{width:calc(100vw - 14px);height:calc(100vh - 14px);max-height:calc(100vh - 14px);padding:16px}.preview-side-modal .question-preview-card .section-heading{top:-16px}}
 
 
-.booking-admin{margin-top:22px;border-top:1px solid #e5eaf1;padding-top:20px}
-.booking-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
-.booking-tabs button{padding:9px 13px;font-size:13px}
-.booking-card{border:1px solid #dce4ef;border-radius:11px;padding:16px;margin:12px 0;background:#fff}
-.booking-card h3{margin:0 0 8px;color:#244b7a}
-.booking-meta{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;color:#52647b;font-size:13px}
-.booking-meta span{background:#f1f5fa;border-radius:7px;padding:5px 8px}
+/* Central placement booking administration */
+.booking-entry-panel{margin-top:24px;border:1px solid #cbd8e8;background:linear-gradient(135deg,#fff 0%,#f3f7fc 100%)}
+.booking-entry-panel h2{margin-bottom:6px}
+.booking-entry-panel button{margin-top:8px}
+.booking-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}
+.booking-tab{background:#e8edf4;color:#243b5b;padding:10px 13px;font-size:13px}
+.booking-tab.active{background:#244b7a;color:#fff}
+.booking-list{display:grid;gap:12px}
+.booking-record{border:1px solid #dce4ef;border-radius:10px;padding:15px;background:#fff}
+.booking-record-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.booking-record h3{margin:0 0 7px;color:#244b7a}
+.booking-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:7px 14px;margin:10px 0;color:#475569;font-size:13px}
+.booking-meta strong{color:#263b56}
 .booking-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .booking-actions button{padding:8px 12px;font-size:12px}
-.booking-table-wrap{overflow-x:auto}
-.booking-table{width:100%;border-collapse:collapse;font-size:13px;min-width:680px}
-.booking-table th,.booking-table td{padding:10px;border-bottom:1px solid #e5eaf1;text-align:left;vertical-align:middle}
-.booking-table th{background:#f4f7fb;color:#334b68}
-.booking-table input{min-width:90px;padding:8px}
-.booking-subpanel{background:#f8fafc;border:1px solid #e5eaf1;border-radius:10px;padding:15px;margin:12px 0}
-.booking-status{font-weight:700;text-transform:capitalize;color:#244b7a}
-.booking-link{color:#24558a;font-weight:700}
-@media(max-width:650px){.booking-card{padding:13px}.booking-table{min-width:600px}}
+.booking-record a{color:#24558b;font-weight:700}
+.booking-empty{padding:18px;border:1px dashed #cbd5e1;border-radius:9px;color:#64748b;text-align:center;background:#f8fafc}
+.booking-fee-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.booking-fee-card{border:1px solid #dce4ef;border-radius:10px;padding:14px;background:#fff}
+.booking-fee-card h3{margin-bottom:4px}
+.booking-fee-card .actions{margin-top:10px}
+.booking-fee-card .actions button{padding:8px 12px;font-size:12px}
+.divider-line{height:1px;background:#e5eaf1;margin:25px 0}
+.booking-panel .section-heading{align-items:center}
+@media(max-width:600px){.booking-tabs{display:grid;grid-template-columns:1fr 1fr}.booking-tab{padding:9px 7px;font-size:12px}.booking-meta{grid-template-columns:1fr}}
 
 </style>
 </head>
@@ -188,34 +195,53 @@ footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
    <h1>Choose a Skill</h1>
    <p class="muted">Select the skill you want to manage.</p>
    <div id="skillCards" class="skill-grid"></div>
-   <div class="panel booking-admin">
-    <div class="section-heading"><div><h2>Placement Booking Management</h2><p class="muted">Manage booking requests, appointment payments, schedules, fees and payment instructions for all four skills.</p></div><button type="button" id="openBookingAdminButton">Open Booking Management</button></div>
+   <div class="panel booking-entry-panel">
+    <div class="eyebrow">Appointments and payments</div>
+    <h2>Booking Management</h2>
+    <p class="muted">Manage booking requests, payment receipts, appointments, reschedule requests, skill fees and payment instructions for Reading, Writing, Speaking and Listening.</p>
+    <button type="button" id="openBookingManagementButton">Open Booking Management</button>
    </div>
   </section>
 
-  <!-- BOOKING ADMINISTRATION -->
   <section id="bookingWorkspace" class="hidden">
-   <button type="button" id="backFromBookingAdmin" class="back-button">← Back to Skills</button>
-   <div class="eyebrow">Teacher administration</div><h1>Placement Booking Management</h1>
-   <p class="muted">Requests, payment receipts, appointments, rescheduling, fees and central payment instructions.</p>
-   <div id="bookingAdminMessage" class="message"></div>
+   <button type="button" id="backFromBooking" class="back-button">← Back to All Skills</button>
+   <div class="eyebrow">Placement assessment</div>
+   <h1>Booking Management</h1>
+   <p class="muted">Manage all four skill placement bookings from one place. This section is separate from question banks and placement test creation.</p>
    <div class="booking-tabs">
-    <button type="button" data-booking-tab="requests">Booking Requests</button>
-    <button type="button" data-booking-tab="payments">Payment Reviews</button>
-    <button type="button" data-booking-tab="appointments">Appointments</button>
-    <button type="button" data-booking-tab="reschedules">Reschedule Reviews</button>
-    <button type="button" data-booking-tab="settings">Fees & Payment Instructions</button>
+    <button type="button" class="booking-tab active" data-booking-tab="requests">Booking Requests</button>
+    <button type="button" class="booking-tab" data-booking-tab="payments">Payment Reviews</button>
+    <button type="button" class="booking-tab" data-booking-tab="appointments">Appointments</button>
+    <button type="button" class="booking-tab" data-booking-tab="reschedules">Reschedule Reviews</button>
+    <button type="button" class="booking-tab" data-booking-tab="settings">Fees &amp; Payment Instructions</button>
    </div>
-   <section id="bookingTabRequests" class="panel"><div class="section-heading"><h2>Pending Booking Requests</h2><button type="button" class="secondary" id="refreshBookingRequests">Refresh</button></div><div id="bookingRequestsList" class="muted">Loading...</div></section>
-   <section id="bookingTabPayments" class="panel hidden"><div class="section-heading"><h2>Pending Payment Receipts</h2><button type="button" class="secondary" id="refreshBookingPayments">Refresh</button></div><div id="bookingPaymentsList" class="muted">Loading...</div></section>
-   <section id="bookingTabAppointments" class="panel hidden"><div class="section-heading"><h2>Appointments</h2><button type="button" class="secondary" id="refreshBookingAppointments">Refresh</button></div><div id="bookingAppointmentsList" class="muted">Loading...</div></section>
-   <section id="bookingTabReschedules" class="panel hidden"><div class="section-heading"><h2>Pending Reschedule Payments</h2><button type="button" class="secondary" id="refreshBookingReschedules">Refresh</button></div><div id="bookingReschedulesList" class="muted">Loading...</div></section>
-   <section id="bookingTabSettings" class="panel hidden">
-    <h2>Skill Booking Fees</h2><p class="muted">Set separate weekday (Sunday–Thursday) and weekend (Friday–Saturday) fees. Saving fees enables booking for that skill.</p>
-    <div id="bookingPricesList">Loading...</div>
-    <hr><h2>Central Payment Instructions</h2><p class="muted">These instructions are shared by Reading, Writing, Listening and Speaking.</p>
-    <label for="placementPaymentInstructions">Payment instructions shown to students</label><textarea id="placementPaymentInstructions" maxlength="5000" placeholder="Enter payment method, account details and instructions..."></textarea>
-    <div class="actions"><button type="button" id="savePlacementPaymentInstructions">Save Payment Instructions</button></div>
+   <div id="bookingMessage" class="message" role="status"></div>
+   <section class="panel booking-panel" id="bookingTabRequests">
+    <div class="section-heading"><div><h2>Pending Booking Requests</h2><p class="muted">Approve or reject student requests before they can select an appointment.</p></div><button type="button" class="secondary" id="refreshBookingRequests">Refresh</button></div>
+    <div id="bookingRequestsList" class="booking-list">Loading...</div>
+   </section>
+   <section class="panel booking-panel hidden" id="bookingTabPayments">
+    <div class="section-heading"><div><h2>Payment Reviews</h2><p class="muted">Review uploaded receipts. Approving payment confirms the appointment.</p></div><button type="button" class="secondary" id="refreshBookingPayments">Refresh</button></div>
+    <div id="bookingPaymentsList" class="booking-list">Loading...</div>
+   </section>
+   <section class="panel booking-panel hidden" id="bookingTabAppointments">
+    <div class="section-heading"><div><h2>Appointments</h2><p class="muted">View booking status, payment status, scheduled time and reschedule count.</p></div><button type="button" class="secondary" id="refreshBookingAppointments">Refresh</button></div>
+    <div id="bookingAppointmentsList" class="booking-list">Loading...</div>
+   </section>
+   <section class="panel booking-panel hidden" id="bookingTabReschedules">
+    <div class="section-heading"><div><h2>Reschedule Reviews</h2><p class="muted">Review reschedule requests that require additional payment approval.</p></div><button type="button" class="secondary" id="refreshBookingReschedules">Refresh</button></div>
+    <div id="bookingReschedulesList" class="booking-list">Loading...</div>
+   </section>
+   <section class="panel booking-panel hidden" id="bookingTabSettings">
+    <h2>Skill Booking Fees</h2>
+    <p class="muted">Set weekday and weekend fees separately for each bookable skill. Saving a fee enables booking for that skill.</p>
+    <div id="bookingFeesList" class="booking-list">Loading...</div>
+    <div class="divider-line"></div>
+    <h2>Central Payment Instructions</h2>
+    <p class="muted">These instructions are shared with students across all four skills.</p>
+    <label for="bookingPaymentInstructions">Payment instructions</label>
+    <textarea id="bookingPaymentInstructions" placeholder="Enter the payment instructions students should see..."></textarea>
+    <div class="actions"><button type="button" id="saveBookingPaymentInstructions">Save Payment Instructions</button></div>
    </section>
   </section>
 
@@ -534,7 +560,7 @@ function setPlacementRoute(skillId=null, view="home"){
  history.replaceState({},"",url);
 }
 function showSection(sectionId){
- ["skillHome","skillOptions","skillWorkspace","templateWorkspace","bookingWorkspace"].forEach(id=>{
+ ["skillHome","bookingWorkspace","skillOptions","skillWorkspace","templateWorkspace"].forEach(id=>{
   $(id).classList.toggle("hidden",id!==sectionId);
  });
  clearMessage();
@@ -1347,54 +1373,165 @@ function openAssign(p){activePaperId=p.paper_id;$("assignTitle").textContent="As
 function renderStudentChoices(){const q=$("studentSearch").value.trim().toLowerCase();const box=$("studentChoices");box.replaceChildren();const filtered=students.filter(s=>[s.student_name,s.username,s.email,s.grade].some(v=>String(v||"").toLowerCase().includes(q)));if(!filtered.length){box.textContent="No matching students.";return;}filtered.forEach(s=>{const label=document.createElement("label");label.className="manual-question";const cb=document.createElement("input");cb.type="checkbox";cb.value=s.id;cb.className="student-choice";const span=document.createElement("span");span.textContent=[s.student_name||"Unnamed student",s.username,s.grade,s.email].filter(Boolean).join(" · ");label.append(cb,span);box.append(label);});}
 async function assignPaper(){const ids=[...document.querySelectorAll(".student-choice:checked")].map(x=>Number(x.value));if(!ids.length)return notify("Select at least one student.","error");try{const count=await rpc("assign_skill_placement_paper",{p_paper_id:activePaperId,p_student_ids:ids,p_notes:$("assignNotes").value.trim()||null});$("assignModal").classList.add("hidden");notify("Assignment operation completed. Students processed: "+count);await loadPapers();}catch(e){notify("Could not assign paper: "+e.message,"error");}}
 
-
-function bookingMessage(message,type="success"){
- const el=$("bookingAdminMessage");el.textContent=message;el.className="message "+type;el.style.display="block";
+const BOOKING_SKILL_CODES = new Set(["reading","writing","speaking","listening"]);
+function bookingEscape(value){
+ return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 }
-function bookingDate(value){return value?new Date(value).toLocaleString("en-GB",{dateStyle:"medium",timeStyle:"short"}):"—";}
-function bookingNode(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;}
-function bookingButton(label,cls,handler){const b=bookingNode("button",cls||"",label);b.type="button";b.addEventListener("click",handler);return b;}
-async function openBookingAdmin(){showSection("bookingWorkspace");await loadBookingAdmin();}
-function switchBookingTab(tab){["requests","payments","appointments","reschedules","settings"].forEach(k=>$("bookingTab"+k[0].toUpperCase()+k.slice(1)).classList.toggle("hidden",k!==tab));}
-async function loadBookingAdmin(){
- bookingMessage("Refreshing booking administration...","info");
- try{await Promise.all([loadBookingRequests(),loadBookingPayments(),loadBookingAppointments(),loadBookingReschedules(),loadBookingSettings()]);bookingMessage("Booking management data loaded.","success");}
- catch(e){bookingMessage("Could not load all booking data: "+e.message,"error");}
+function bookingDate(value){
+ if(!value)return "—";
+ const d=new Date(value);
+ return Number.isNaN(d.getTime())?String(value):new Intl.DateTimeFormat("en-GB",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Cairo"}).format(d)+" (Cairo)";
+}
+function bookingMoney(value){
+ if(value===null||value===undefined||value==="")return "—";
+ return new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Number(value));
+}
+function bookingSkillName(code,name){return name||code||"Unknown skill";}
+function setBookingMessage(message,type="success"){
+ const el=$("bookingMessage");el.textContent=message;el.className="message "+type;el.style.display="block";
+}
+function clearBookingMessage(){const el=$("bookingMessage");el.textContent="";el.className="message";el.style.display="none";}
+function showBookingTab(tab){
+ ["requests","payments","appointments","reschedules","settings"].forEach(key=>{
+  $("bookingTab"+key[0].toUpperCase()+key.slice(1)).classList.toggle("hidden",key!==tab);
+ });
+ document.querySelectorAll("[data-booking-tab]").forEach(btn=>btn.classList.toggle("active",btn.dataset.bookingTab===tab));
+ clearBookingMessage();
+}
+async function bookingRpc(name,args={}){
+ const {data,error}=await db.rpc(name,args);
+ if(error)throw error;
+ return data;
+}
+function bookingEmpty(message){return `<div class="booking-empty">${bookingEscape(message)}</div>`;}
+function bookingRecord(title,meta,actions=""){
+ return `<article class="booking-record"><div class="booking-record-head"><h3>${bookingEscape(title)}</h3></div><div class="booking-meta">${meta.map(([k,v])=>`<div><strong>${bookingEscape(k)}:</strong> ${k==="Receipt"?String(v):bookingEscape(v)}</div>`).join("")}</div>${actions?`<div class="booking-actions">${actions}</div>`:""}</article>`;
 }
 async function loadBookingRequests(){
- const rows=await rpc("get_pending_skill_placement_booking_requests");const box=$("bookingRequestsList");box.replaceChildren();
- if(!rows?.length){box.textContent="No pending booking requests.";return;}
- rows.forEach(r=>{const card=bookingNode("div","booking-card");card.append(bookingNode("h3", "",r.student_name||"Student"));card.append(bookingNode("div","booking-meta"));const meta=card.lastChild;[r.skill_name||r.skill_code, r.student_email,r.student_phone,"Requested: "+bookingDate(r.requested_at)].filter(Boolean).forEach(v=>meta.append(bookingNode("span","",String(v))));const note=bookingNode("textarea");note.placeholder="Optional note to student";note.rows=2;card.append(note);const actions=bookingNode("div","booking-actions");actions.append(bookingButton("Approve","",async()=>{try{await rpc("approve_skill_placement_booking_request",{p_request_id:r.request_id,p_teacher_note:note.value.trim()||null});bookingMessage("Booking request approved.");await loadBookingRequests();}catch(e){bookingMessage(e.message,"error");}}));actions.append(bookingButton("Reject","danger",async()=>{if(!confirm("Reject this booking request?"))return;try{await rpc("reject_skill_placement_booking_request",{p_request_id:r.request_id,p_teacher_note:note.value.trim()||null});bookingMessage("Booking request rejected.");await loadBookingRequests();}catch(e){bookingMessage(e.message,"error");}}));card.append(actions);box.append(card);});
+ const box=$("bookingRequestsList");box.textContent="Loading...";
+ try{
+  const rows=await bookingRpc("get_pending_skill_placement_booking_requests");
+  if(!rows?.length){box.innerHTML=bookingEmpty("There are no pending booking requests.");return;}
+  box.innerHTML=rows.map(r=>bookingRecord(`${r.student_name||"Student"} — ${bookingSkillName(r.skill_code,r.skill_name)}`,[
+   ["Request ID",r.request_id],["Student email",r.student_email||"—"],["Phone",r.student_phone||"—"],["Requested",bookingDate(r.requested_at)]
+  ],`<button type="button" data-booking-action="approve-request" data-id="${Number(r.request_id)}">Approve</button><button type="button" class="danger" data-booking-action="reject-request" data-id="${Number(r.request_id)}">Reject</button>`)).join("");
+ }catch(e){box.innerHTML=bookingEmpty("Could not load booking requests: "+e.message);}
 }
-async function signedReceipt(path){const {data,error}=await db.storage.from("skill-placement-receipts").createSignedUrl(path,3600);if(error)throw error;return data.signedUrl;}
+async function signedReceiptUrl(path){
+ if(!path)return null;
+ const {data,error}=await db.storage.from("skill-placement-receipts").createSignedUrl(path,300);
+ if(error)throw error;
+ return data?.signedUrl||null;
+}
 async function loadBookingPayments(){
- const rows=await rpc("get_pending_skill_placement_booking_payments");const box=$("bookingPaymentsList");box.replaceChildren();
- if(!rows?.length){box.textContent="No pending payment receipts.";return;}
- for(const r of rows){const card=bookingNode("div","booking-card");card.append(bookingNode("h3","",r.student_name||"Student"));const meta=bookingNode("div","booking-meta");[r.skill_name||r.skill_code,"Amount: "+r.amount,"Appointment: "+bookingDate(r.appointment_at),"Submitted: "+bookingDate(r.submitted_at),r.student_email,r.student_phone].filter(Boolean).forEach(v=>meta.append(bookingNode("span","",String(v))));card.append(meta);try{const url=await signedReceipt(r.receipt_path);const link=bookingNode("a","booking-link","Open payment receipt");link.href=url;link.target="_blank";link.rel="noopener";card.append(link);}catch(e){card.append(bookingNode("p","muted","Receipt preview unavailable: "+e.message));}const note=bookingNode("textarea");note.rows=2;note.placeholder="Optional review note";card.append(note);const actions=bookingNode("div","booking-actions");actions.append(bookingButton("Approve Payment","",async()=>{try{await rpc("approve_skill_placement_booking_payment",{p_payment_id:r.payment_id,p_teacher_note:note.value.trim()||null});bookingMessage("Payment approved. Appointment confirmed.");await Promise.all([loadBookingPayments(),loadBookingAppointments()]);}catch(e){bookingMessage(e.message,"error");}}));actions.append(bookingButton("Reject Payment","danger",async()=>{if(!confirm("Reject this payment? The booking will be cancelled."))return;try{await rpc("reject_skill_placement_booking_payment",{p_payment_id:r.payment_id,p_teacher_note:note.value.trim()||null});bookingMessage("Payment rejected.");await Promise.all([loadBookingPayments(),loadBookingAppointments()]);}catch(e){bookingMessage(e.message,"error");}}));card.append(actions);box.append(card);}
+ const box=$("bookingPaymentsList");box.textContent="Loading...";
+ try{
+  const rows=await bookingRpc("get_pending_skill_placement_booking_payments");
+  if(!rows?.length){box.innerHTML=bookingEmpty("There are no pending payment reviews.");return;}
+  const cards=await Promise.all(rows.map(async r=>{
+   let receipt="";
+   try{const url=await signedReceiptUrl(r.receipt_path);if(url)receipt=`<a href="${bookingEscape(url)}" target="_blank" rel="noopener">Open receipt</a>`;}catch(e){receipt=`<span>Receipt unavailable: ${bookingEscape(e.message)}</span>`;}
+   return bookingRecord(`${r.student_name||"Student"} — ${bookingSkillName(r.skill_code,r.skill_name)}`,[
+    ["Payment ID",r.payment_id],["Appointment ID",r.appointment_id],["Student email",r.student_email||"—"],["Phone",r.student_phone||"—"],["Appointment",bookingDate(r.appointment_at)],["Amount",bookingMoney(r.amount)],["Submitted",bookingDate(r.submitted_at)],["Receipt",receipt||"—"]
+   ],`<button type="button" data-booking-action="approve-payment" data-id="${Number(r.payment_id)}">Approve Payment</button><button type="button" class="danger" data-booking-action="reject-payment" data-id="${Number(r.payment_id)}">Reject Payment</button>`);
+  }));
+  box.innerHTML=cards.join("");
+ }catch(e){box.innerHTML=bookingEmpty("Could not load payment reviews: "+e.message);}
 }
 async function loadBookingAppointments(){
- const rows=await rpc("get_teacher_skill_placement_appointments");const box=$("bookingAppointmentsList");box.replaceChildren();
- if(!rows?.length){box.textContent="No appointments found.";return;}
- const wrap=bookingNode("div","booking-table-wrap"),table=bookingNode("table","booking-table"),thead=bookingNode("thead"),hr=bookingNode("tr");["Student","Skill","Appointment (Cairo)","Fee","Status","Payment","Reschedules"].forEach(v=>hr.append(bookingNode("th","",v)));thead.append(hr);table.append(thead);const body=bookingNode("tbody");
- rows.forEach(r=>{const tr=bookingNode("tr");[r.student_name||"Student",r.skill_name||r.skill_code,r.appointment_local_time||bookingDate(r.appointment_at),r.fee_amount,r.appointment_status,r.payment_status||"—",String(r.reschedule_count??0)+" / 1"].forEach(v=>tr.append(bookingNode("td","",String(v??"—"))));body.append(tr);});table.append(body);wrap.append(table);box.append(wrap);
+ const box=$("bookingAppointmentsList");box.textContent="Loading...";
+ try{
+  const rows=await bookingRpc("get_teacher_skill_placement_appointments");
+  if(!rows?.length){box.innerHTML=bookingEmpty("There are no appointments yet.");return;}
+  box.innerHTML=rows.map(r=>bookingRecord(`${r.student_name||"Student"} — ${bookingSkillName(r.skill_code,r.skill_name)}`,[
+   ["Appointment ID",r.appointment_id],["Student email",r.student_email||"—"],["Phone",r.student_phone||"—"],["Appointment",bookingDate(r.appointment_at)],["Local time",r.appointment_local_time||"—"],["Fee",bookingMoney(r.fee_amount)],["Appointment status",r.appointment_status||"—"],["Payment status",r.payment_status||"—"],["Reschedules",r.reschedule_count??0],["Payment deadline",bookingDate(r.payment_deadline_at)]
+  ])).join("");
+ }catch(e){box.innerHTML=bookingEmpty("Could not load appointments: "+e.message);}
 }
 async function loadBookingReschedules(){
- const rows=await rpc("get_pending_skill_placement_reschedules");const box=$("bookingReschedulesList");box.replaceChildren();
- if(!rows?.length){box.textContent="No pending reschedule payment reviews.";return;}
- for(const r of rows){const card=bookingNode("div","booking-card");card.append(bookingNode("h3","",(r.student_name||"Student")+" · "+(r.skill_name||r.skill_code)));const meta=bookingNode("div","booking-meta");["Old: "+bookingDate(r.old_appointment_at),"New: "+bookingDate(r.new_appointment_at),"Original fee: "+r.original_fee_amount,"New fee: "+r.new_slot_fee,"Difference: "+r.difference_amount,"Submitted: "+bookingDate(r.submitted_at),"Deadline: "+bookingDate(r.payment_deadline_at)].forEach(v=>meta.append(bookingNode("span","",v)));card.append(meta);try{const url=await signedReceipt(r.receipt_path);const link=bookingNode("a","booking-link","Open reschedule receipt");link.href=url;link.target="_blank";link.rel="noopener";card.append(link);}catch(e){card.append(bookingNode("p","muted","Receipt preview unavailable: "+e.message));}const note=bookingNode("textarea");note.rows=2;note.placeholder="Optional review note";card.append(note);const actions=bookingNode("div","booking-actions");actions.append(bookingButton("Approve Reschedule","",async()=>{try{await rpc("approve_skill_placement_reschedule",{p_request_id:r.request_id,p_teacher_note:note.value.trim()||null});bookingMessage("Reschedule approved.");await Promise.all([loadBookingReschedules(),loadBookingAppointments()]);}catch(e){bookingMessage(e.message,"error");}}));actions.append(bookingButton("Reject Reschedule","danger",async()=>{if(!confirm("Reject this reschedule request?"))return;try{await rpc("reject_skill_placement_reschedule",{p_request_id:r.request_id,p_teacher_note:note.value.trim()||null});bookingMessage("Reschedule rejected.");await loadBookingReschedules();}catch(e){bookingMessage(e.message,"error");}}));card.append(actions);box.append(card);}
+ const box=$("bookingReschedulesList");box.textContent="Loading...";
+ try{
+  const rows=await bookingRpc("get_pending_skill_placement_reschedules");
+  if(!rows?.length){box.innerHTML=bookingEmpty("There are no pending reschedule reviews.");return;}
+  const cards=await Promise.all(rows.map(async r=>{
+   let receipt="—";
+   try{const url=await signedReceiptUrl(r.receipt_path);if(url)receipt=`<a href="${bookingEscape(url)}" target="_blank" rel="noopener">Open receipt</a>`;}catch(e){receipt="Receipt unavailable";}
+   const meta=[["Request ID",r.request_id],["Student email",r.student_email||"—"],["Phone",r.student_phone||"—"],["Old appointment",bookingDate(r.old_appointment_at)],["New appointment",bookingDate(r.new_appointment_at)],["Original fee",bookingMoney(r.original_fee_amount)],["New fee",bookingMoney(r.new_slot_fee)],["Difference",bookingMoney(r.difference_amount)],["Payment deadline",bookingDate(r.payment_deadline_at)],["Receipt",receipt]];
+   return bookingRecord(`${r.student_name||"Student"} — ${bookingSkillName(r.skill_code,r.skill_name)}`,meta,`<button type="button" data-booking-action="approve-reschedule" data-id="${Number(r.request_id)}">Approve Reschedule</button><button type="button" class="danger" data-booking-action="reject-reschedule" data-id="${Number(r.request_id)}">Reject Reschedule</button>`);
+  }));
+  box.innerHTML=cards.join("");
+ }catch(e){box.innerHTML=bookingEmpty("Could not load reschedule reviews: "+e.message);}
 }
 async function loadBookingSettings(){
- const [prices,instructions]=await Promise.all([rpc("get_skill_placement_booking_prices"),rpc("get_teacher_skill_placement_payment_instructions")]);
- const box=$("bookingPricesList");box.replaceChildren();
- if(!prices?.length){box.textContent="No booking fee rows found.";}else{
-  const wrap=bookingNode("div","booking-table-wrap"),table=bookingNode("table","booking-table"),thead=bookingNode("thead"),trh=bookingNode("tr");["Skill","Weekday fee (Sun–Thu)","Weekend fee (Fri–Sat)",""].forEach(v=>trh.append(bookingNode("th","",v)));thead.append(trh);table.append(thead);const body=bookingNode("tbody");
-  prices.forEach(r=>{const tr=bookingNode("tr");tr.append(bookingNode("td","",r.skill_name||r.skill_code));const wd=bookingNode("input");wd.type="number";wd.min="0";wd.step="0.01";wd.value=r.weekday_fee??0;const we=bookingNode("input");we.type="number";we.min="0";we.step="0.01";we.value=r.weekend_fee??0;const c1=bookingNode("td"),c2=bookingNode("td"),c3=bookingNode("td");c1.append(wd);c2.append(we);const save=bookingButton("Save Fees","",async()=>{try{if(wd.value===""||we.value===""||Number(wd.value)<0||Number(we.value)<0)throw new Error("Enter valid non-negative fees.");await rpc("set_skill_placement_booking_price",{p_skill_id:r.skill_id,p_weekday_fee:Number(wd.value),p_weekend_fee:Number(we.value),p_is_enabled:true});bookingMessage("Fees saved for "+(r.skill_name||r.skill_code)+". Booking is enabled.");}catch(e){bookingMessage(e.message,"error");}});c3.append(save);tr.append(c1,c2,c3);body.append(tr);});table.append(body);wrap.append(table);box.append(wrap);
- }
- $("placementPaymentInstructions").value=instructions||"";
+ const box=$("bookingFeesList");box.textContent="Loading...";
+ try{
+  const rows=await bookingRpc("get_skill_placement_booking_prices");
+  const priceBySkill=new Map((rows||[]).map(r=>[Number(r.skill_id),r]));
+  const eligible=skills.filter(sk=>BOOKING_SKILL_CODES.has(String(sk.skill_code||"").toLowerCase()));
+  if(!eligible.length){box.innerHTML=bookingEmpty("The active skills list does not contain Reading, Writing, Speaking and Listening. Check the skill codes in the skills table.");}
+  else box.innerHTML=`<div class="booking-fee-grid">${eligible.map(sk=>{const r=priceBySkill.get(Number(sk.id))||{};return `<div class="booking-fee-card"><h3>${bookingEscape(bookingSkillName(sk.skill_code,sk.skill_name))}</h3><input type="hidden" class="booking-skill-id" value="${Number(sk.id)}"><label>Weekday fee (Sunday–Thursday)</label><input type="number" min="0" step="0.01" class="booking-weekday-fee" value="${r.weekday_fee??""}"><label>Weekend fee (Friday–Saturday)</label><input type="number" min="0" step="0.01" class="booking-weekend-fee" value="${r.weekend_fee??""}"><div class="actions"><button type="button" data-booking-action="save-fee">Save Fees</button></div></div>`;}).join("")}</div>`;
+  const instructions=await bookingRpc("get_teacher_skill_placement_payment_instructions");
+  const instructionValue=Array.isArray(instructions)?(instructions[0]?.payment_instructions||""):instructions;
+  $("bookingPaymentInstructions").value=typeof instructionValue==="string"?instructionValue:(instructionValue?.payment_instructions||"");
+ }catch(e){box.innerHTML=bookingEmpty("Could not load booking settings: "+e.message);}
 }
-async function savePlacementPaymentInstructions(){try{await rpc("set_teacher_skill_placement_payment_instructions",{p_instructions:$("placementPaymentInstructions").value});bookingMessage("Central payment instructions saved for all four skills.");}catch(e){bookingMessage("Could not save payment instructions: "+e.message,"error");}}
+async function loadBookingWorkspace(){
+ clearBookingMessage();
+ await Promise.all([loadBookingRequests(),loadBookingPayments(),loadBookingAppointments(),loadBookingReschedules(),loadBookingSettings()]);
+}
+async function bookingAction(action,id,button){
+ const note=prompt("Optional teacher note (leave blank if none):")||null;
+ if(action.startsWith("reject-")&&!confirm("Are you sure you want to reject this request?"))return;
+ button.disabled=true;
+ try{
+  const map={
+   "approve-request":["approve_skill_placement_booking_request",{p_request_id:Number(id),p_teacher_note:note}],
+   "reject-request":["reject_skill_placement_booking_request",{p_request_id:Number(id),p_teacher_note:note}],
+   "approve-payment":["approve_skill_placement_booking_payment",{p_payment_id:Number(id),p_teacher_note:note}],
+   "reject-payment":["reject_skill_placement_booking_payment",{p_payment_id:Number(id),p_teacher_note:note}],
+   "approve-reschedule":["approve_skill_placement_reschedule",{p_request_id:Number(id),p_teacher_note:note}],
+   "reject-reschedule":["reject_skill_placement_reschedule",{p_request_id:Number(id),p_teacher_note:note}]
+  };
+  const [rpc,args]=map[action];await bookingRpc(rpc,args);
+  setBookingMessage("The action was completed successfully.","success");
+  if(action.endsWith("request"))await loadBookingRequests();
+  else if(action.endsWith("payment"))await loadBookingPayments();
+  else await loadBookingReschedules();
+  await loadBookingAppointments();
+ }catch(e){setBookingMessage("The action failed: "+e.message,"error");}
+ finally{button.disabled=false;}
+}
+function bindBookingManagement(){
+ $("openBookingManagementButton").addEventListener("click",async()=>{showSection("bookingWorkspace");showBookingTab("requests");await loadBookingWorkspace();});
+ $("backFromBooking").addEventListener("click",showSkillHome);
+ document.querySelectorAll("[data-booking-tab]").forEach(btn=>btn.addEventListener("click",()=>showBookingTab(btn.dataset.bookingTab)));
+ $("refreshBookingRequests").addEventListener("click",loadBookingRequests);
+ $("refreshBookingPayments").addEventListener("click",loadBookingPayments);
+ $("refreshBookingAppointments").addEventListener("click",loadBookingAppointments);
+ $("refreshBookingReschedules").addEventListener("click",loadBookingReschedules);
+ $("saveBookingPaymentInstructions").addEventListener("click",async()=>{
+  const btn=$("saveBookingPaymentInstructions");btn.disabled=true;
+  try{await bookingRpc("set_teacher_skill_placement_payment_instructions",{p_instructions:$("bookingPaymentInstructions").value});setBookingMessage("Payment instructions saved.","success");}
+  catch(e){setBookingMessage("Could not save payment instructions: "+e.message,"error");}
+  finally{btn.disabled=false;}
+ });
+ $("bookingWorkspace").addEventListener("click",async event=>{
+  const btn=event.target.closest("button[data-booking-action]");if(!btn)return;
+  const action=btn.dataset.bookingAction;
+  if(action==="save-fee"){
+   const card=btn.closest(".booking-fee-card"),skillId=Number(card.querySelector(".booking-skill-id").value);
+   const weekday=Number(card.querySelector(".booking-weekday-fee").value),weekend=Number(card.querySelector(".booking-weekend-fee").value);
+   if(!Number.isFinite(weekday)||weekday<0||!Number.isFinite(weekend)||weekend<0){setBookingMessage("Enter valid non-negative fees for both day categories.","error");return;}
+   btn.disabled=true;
+   try{await bookingRpc("set_skill_placement_booking_price",{p_skill_id:skillId,p_weekday_fee:weekday,p_weekend_fee:weekend,p_is_enabled:true});setBookingMessage("Fees saved. Booking is enabled for this skill.","success");}
+   catch(e){setBookingMessage("Could not save fees: "+e.message,"error");}
+   finally{btn.disabled=false;}
+  }else await bookingAction(action,btn.dataset.id,btn);
+ });
+}
 
 async function initialize(){
+ bindBookingManagement();
  $("logoutButton").addEventListener("click",async()=>{
   const {error}=await db.auth.signOut();
   if(error){
@@ -1510,16 +1647,6 @@ $("refreshPapersButton").addEventListener("click",async()=>{
 $("closeAssignModal").addEventListener("click",()=>$("assignModal").classList.add("hidden"));
 $("studentSearch").addEventListener("input",renderStudentChoices);
 $("confirmAssignButton").addEventListener("click",assignPaper);
-
-
-$("openBookingAdminButton").addEventListener("click",openBookingAdmin);
-$("backFromBookingAdmin").addEventListener("click",showSkillHome);
-document.querySelectorAll("[data-booking-tab]").forEach(b=>b.addEventListener("click",()=>switchBookingTab(b.dataset.bookingTab)));
-$("refreshBookingRequests").addEventListener("click",()=>loadBookingRequests().catch(e=>bookingMessage(e.message,"error")));
-$("refreshBookingPayments").addEventListener("click",()=>loadBookingPayments().catch(e=>bookingMessage(e.message,"error")));
-$("refreshBookingAppointments").addEventListener("click",()=>loadBookingAppointments().catch(e=>bookingMessage(e.message,"error")));
-$("refreshBookingReschedules").addEventListener("click",()=>loadBookingReschedules().catch(e=>bookingMessage(e.message,"error")));
-$("savePlacementPaymentInstructions").addEventListener("click",savePlacementPaymentInstructions);
 
 initialize();
 </script>
