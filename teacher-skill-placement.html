@@ -198,7 +198,7 @@ footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
    <div class="panel booking-entry-panel">
     <div class="eyebrow">Appointments and payments</div>
     <h2>Booking Management</h2>
-    <p class="muted">Manage booking requests, payment receipts, appointments, reschedule requests, skill fees and payment instructions for Reading, Writing, Speaking and Listening.</p>
+    <p class="muted">Manage booking requests, payment receipts, appointments, reschedule requests, skill fees and payment instructions for Reading, Writing, Speaking, Listening and Grammar.</p>
     <button type="button" id="openBookingManagementButton">Open Booking Management</button>
    </div>
   </section>
@@ -207,7 +207,7 @@ footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
    <button type="button" id="backFromBooking" class="back-button">← Back to All Skills</button>
    <div class="eyebrow">Placement assessment</div>
    <h1>Booking Management</h1>
-   <p class="muted">Manage all four skill placement bookings from one place. This section is separate from question banks and placement test creation.</p>
+   <p class="muted">Manage all five skill placement bookings from one place. This section is separate from question banks and placement test creation.</p>
    <div class="booking-tabs">
     <button type="button" class="booking-tab active" data-booking-tab="requests">Booking Requests</button>
     <button type="button" class="booking-tab" data-booking-tab="payments">Payment Reviews</button>
@@ -238,7 +238,7 @@ footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
     <div id="bookingFeesList" class="booking-list">Loading...</div>
     <div class="divider-line"></div>
     <h2>Central Payment Instructions</h2>
-    <p class="muted">These instructions are shared with students across all four skills.</p>
+    <p class="muted">These instructions are shared with students across all five skills.</p>
     <label for="bookingPaymentInstructions">Payment instructions</label>
     <textarea id="bookingPaymentInstructions" placeholder="Enter the payment instructions students should see..."></textarea>
     <div class="actions"><button type="button" id="saveBookingPaymentInstructions">Save Payment Instructions</button></div>
@@ -1373,7 +1373,7 @@ function openAssign(p){activePaperId=p.paper_id;$("assignTitle").textContent="As
 function renderStudentChoices(){const q=$("studentSearch").value.trim().toLowerCase();const box=$("studentChoices");box.replaceChildren();const filtered=students.filter(s=>[s.student_name,s.username,s.email,s.grade].some(v=>String(v||"").toLowerCase().includes(q)));if(!filtered.length){box.textContent="No matching students.";return;}filtered.forEach(s=>{const label=document.createElement("label");label.className="manual-question";const cb=document.createElement("input");cb.type="checkbox";cb.value=s.id;cb.className="student-choice";const span=document.createElement("span");span.textContent=[s.student_name||"Unnamed student",s.username,s.grade,s.email].filter(Boolean).join(" · ");label.append(cb,span);box.append(label);});}
 async function assignPaper(){const ids=[...document.querySelectorAll(".student-choice:checked")].map(x=>Number(x.value));if(!ids.length)return notify("Select at least one student.","error");try{const count=await rpc("assign_skill_placement_paper",{p_paper_id:activePaperId,p_student_ids:ids,p_notes:$("assignNotes").value.trim()||null});$("assignModal").classList.add("hidden");notify("Assignment operation completed. Students processed: "+count);await loadPapers();}catch(e){notify("Could not assign paper: "+e.message,"error");}}
 
-const BOOKING_SKILL_CODES = new Set(["reading","writing","speaking","listening"]);
+const BOOKING_SKILL_CODES = new Set(["reading","writing","speaking","listening","grammar"]);
 function bookingEscape(value){
  return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 }
@@ -1468,7 +1468,7 @@ async function loadBookingSettings(){
   const rows=await bookingRpc("get_skill_placement_booking_prices");
   const priceBySkill=new Map((rows||[]).map(r=>[Number(r.skill_id),r]));
   const eligible=skills.filter(sk=>BOOKING_SKILL_CODES.has(String(sk.skill_code||"").toLowerCase()));
-  if(!eligible.length){box.innerHTML=bookingEmpty("The active skills list does not contain Reading, Writing, Speaking and Listening. Check the skill codes in the skills table.");}
+  if(!eligible.length){box.innerHTML=bookingEmpty("The active skills list does not contain the expected placement skills. Check the skill codes in the skills table.");}
   else box.innerHTML=`<div class="booking-fee-grid">${eligible.map(sk=>{const r=priceBySkill.get(Number(sk.id))||{};return `<div class="booking-fee-card"><h3>${bookingEscape(bookingSkillName(sk.skill_code,sk.skill_name))}</h3><input type="hidden" class="booking-skill-id" value="${Number(sk.id)}"><label>Weekday fee (Sunday–Thursday)</label><input type="number" min="0" step="0.01" class="booking-weekday-fee" value="${r.weekday_fee??""}"><label>Weekend fee (Friday–Saturday)</label><input type="number" min="0" step="0.01" class="booking-weekend-fee" value="${r.weekend_fee??""}"><div class="actions"><button type="button" data-booking-action="save-fee">Save Fees</button></div></div>`;}).join("")}</div>`;
   const instructions=await bookingRpc("get_teacher_skill_placement_payment_instructions");
   const instructionValue=Array.isArray(instructions)?(instructions[0]?.payment_instructions||""):instructions;
