@@ -158,7 +158,16 @@ footer{text-align:center;padding:20px;color:#64748b;font-size:12px}
 .booking-actions button{padding:8px 12px;font-size:12px}
 .booking-record a{color:#24558b;font-weight:700}
 .booking-empty{padding:18px;border:1px dashed #cbd5e1;border-radius:9px;color:#64748b;text-align:center;background:#f8fafc}
-.booking-fee-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+/* Keep all five skill fee cards on one row on desktop */
+.booking-fee-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:stretch}
+.booking-fee-card{min-width:0;padding:11px}
+.booking-fee-card h3{font-size:15px}
+.booking-fee-card label{font-size:11px;line-height:1.35}
+.booking-fee-card input[type=number]{min-width:0;padding:9px 7px;font-size:13px}
+.booking-fee-card .actions button{width:100%;padding:8px 6px;font-size:11px}
+@media(max-width:1050px){.booking-fee-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){.booking-fee-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.booking-fee-grid{grid-template-columns:1fr}}
 .booking-fee-card{border:1px solid #dce4ef;border-radius:10px;padding:14px;background:#fff}
 .booking-fee-card h3{margin-bottom:4px}
 .booking-fee-card .actions{margin-top:10px}
