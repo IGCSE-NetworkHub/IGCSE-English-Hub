@@ -93,6 +93,10 @@ label{font-weight:700;display:block;margin-top:15px}
   margin:15px 0;
 }
 .test-card h3{margin-top:0}
+.booking-card{border:1px solid var(--border);border-radius:10px;padding:18px;margin:15px 0}
+.booking-card h3{margin-top:0}
+.small{font-size:13px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .meta{
   display:flex;
   gap:20px;
@@ -141,6 +145,8 @@ label{font-weight:700;display:block;margin-top:15px}
   font-weight:700;
   font-variant-numeric:tabular-nums;
 }
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:600px){.field-row{grid-template-columns:1fr}}
 .hidden{display:none!important}
 footer{
   text-align:center;
@@ -180,44 +186,31 @@ footer{
 
   <div id="overviewSection">
     <h2>Reading Placement Assessment</h2>
-    <p>
-      Complete the placement assessment to help your teacher
-      determine your appropriate Reading level.
-    </p>
-
+    <p>Complete the placement assessment to help your teacher determine your appropriate Reading level.</p>
     <div id="testInformation"></div>
-    <div id="paymentInformation"></div>
-
-    <div id="paymentFormSection" class="hidden">
-      <h3>Submit Your Payment Receipt</h3>
-      <p class="muted">
-        Upload a clear image or PDF of your payment receipt.
-        Your request will be reviewed by your teacher.
-      </p>
-
-      <label for="receiptFile">Payment receipt</label>
-      <input type="file" id="receiptFile"
-        accept="image/jpeg,image/png,image/webp,application/pdf">
-
-      <div class="actions">
-        <button id="uploadReceiptBtn" type="button">Upload Receipt</button>
-      </div>
+    <div id="bookingSection"></div>
+    <div id="appointmentSection" class="hidden">
+      <h3>Choose Your Appointment</h3>
+      <p class="muted">Choose a future date and time between 10:00 AM and 10:00 PM Cairo time. Your teacher's approval is valid for a limited period.</p>
+      <label for="appointmentDate">Appointment date and time (Cairo time)</label>
+      <input type="datetime-local" id="appointmentDate">
+      <div class="actions"><button id="selectAppointmentBtn" type="button">Confirm Appointment</button></div>
     </div>
-
+    <div id="paymentSection" class="hidden">
+      <h3>Payment Instructions</h3>
+      <div id="paymentInstructions" class="notice"></div>
+      <div id="appointmentPaymentDetails"></div>
+      <p class="muted">Upload a clear image or PDF of your payment receipt before the payment deadline shown above.</p>
+      <label for="receiptFile">Payment receipt</label>
+      <input type="file" id="receiptFile" accept="image/jpeg,image/png,image/webp,application/pdf">
+      <div class="actions"><button id="uploadReceiptBtn" type="button">Upload Receipt</button></div>
+    </div>
     <div id="startSection" class="hidden">
-      <div class="notice warning">
-        Important: Your timer starts immediately after you begin.
-        If time expires before you submit, your attempt will fail
-        and a new paid attempt will be required.
-        Closing the browser will not stop the timer.
-      </div>
-
-      <div class="actions">
-        <button id="startBtn" type="button">Start Assessment</button>
-      </div>
+      <div id="startAppointmentDetails"></div>
+      <div class="notice warning">Important: Your timer starts immediately after you begin. If time expires before you submit, your attempt will fail. Closing the browser will not stop the timer.</div>
+      <div class="actions"><button id="startBtn" type="button">Start Assessment</button></div>
     </div>
   </div>
-
   <div id="attemptSection" class="hidden">
     <div class="timer-box">
       <strong>Time Remaining</strong>
@@ -255,400 +248,437 @@ footer{
 
 <script>
 "use strict";
+const SUPABASE_URL="https://knazqfrjzgkqavnhzjwq.supabase.co";
+const SUPABASE_KEY="sb_publishable_hkbQPEZcBQ1nq6j9WxIXaA_4wc89YEV";
+const RECEIPT_BUCKET="skill-placement-receipts";
+const CAIRO_TIME_ZONE="Africa/Cairo";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 
-const SUPABASE_URL =
-  "https://knazqfrjzgkqavnhzjwq.supabase.co";
+let currentUser=null,readingSkill=null,placementOptions=[],bookingRows=[],paymentInstructions="",activeRescheduleState=null;
+let activeBooking=null,currentAttemptId=null,currentDeadline=null,currentQuestions=[],answers={};
+let timerInterval=null,saveTimer=null,saveQueue=Promise.resolve(),isSubmitting=false;
 
-const SUPABASE_KEY =
-  "sb_publishable_hkbQPEZcBQ1nq6j9WxIXaA_4wc89YEV";
+const $=id=>document.getElementById(id);
+function showMessage(message,type=""){
+const box=$("globalMessage");
+box.textContent=message;
+box.className="notice"+(type?" "+type:"");
+box.classList.remove("hidden")}
+function hideMessage(){
+$("globalMessage").classList.add("hidden")}
+function showMain(){
+$("mainPanel").classList.remove("hidden")}
+function showSection(name){
+$("overviewSection").classList.toggle("hidden",name!=="overview");
+$("attemptSection").classList.toggle("hidden",name!=="attempt");
+$("statusSection").classList.toggle("hidden",name!=="status")}
+function formatMoney(value){
+return Number(value||0).toLocaleString("en-EG",{
+style:"currency",currency:"EGP"})}
+function formatTime(seconds){
+const safe=Math.max(0,Number(seconds)||0);
+return String(Math.floor(safe/60)).padStart(2,"0")+":"+String(safe%60).padStart(2,"0")}
+function escapeHtml(value){
+return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]))}
+function showError(error,fallback){console.error(error);showMessage(error&&error.message?error.message:fallback,"error")}
+async function callRpc(name,params={}){const {data,error}=await db.rpc(name,params);if(error)throw error;return data}
+function asArray(value){if(Array.isArray(value))return value;if(value&&typeof value==="object")return [value];return []}
+function formatCairoDate(value){if(!value)return "Not set";return new Intl.DateTimeFormat("en-GB",{timeZone:CAIRO_TIME_ZONE,dateStyle:"medium",timeStyle:"short"}).format(new Date(value))}
 
-const RECEIPT_BUCKET = "skill-placement-receipts";
-
-const db = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
-
-let currentUser = null;
-let readingSkill = null;
-let placementOptions = [];
-let paymentRecords = [];
-let currentAttemptId = null;
-let currentDeadline = null;
-let currentQuestions = [];
-let answers = {};
-let timerInterval = null;
-let saveTimer = null;
-let saveQueue = Promise.resolve();
-let isSubmitting = false;
-
-const $ = id => document.getElementById(id);
-
-function showMessage(message, type = "") {
-  const box = $("globalMessage");
-  box.textContent = message;
-  box.className = "notice" + (type ? " " + type : "");
-  box.classList.remove("hidden");
+/* Convert a datetime-local value, interpreted as Cairo wall-clock time, to an ISO timestamp. */
+function cairoLocalInputToIso(value){
+  if(!value)throw new Error("Please choose an appointment date and time.");
+  const [datePart,timePart]=value.split("T");
+  const [year,month,day]=datePart.split("-").map(Number);
+  const [hour,minute]=timePart.split(":").map(Number);
+  const desiredUtc=Date.UTC(year,month-1,day,hour,minute,0);
+  let guess=desiredUtc;
+  for(let i=0;i<4;i++){
+    const parts=new Intl.DateTimeFormat("en-CA",{timeZone:CAIRO_TIME_ZONE,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).formatToParts(new Date(guess));
+    const get=k=>Number(parts.find(p=>p.type===k).value);
+    const represented=Date.UTC(get("year"),get("month")-1,get("day"),get("hour"),get("minute"),get("second"));
+    const diff=desiredUtc-represented;
+    if(diff===0)break;
+    guess+=diff;
+  }
+  return new Date(guess).toISOString();
 }
-
-function hideMessage() {
-  $("globalMessage").classList.add("hidden");
-}
-
-function showMain() {
-  $("mainPanel").classList.remove("hidden");
-}
-
-function showSection(name) {
-  $("overviewSection").classList.toggle("hidden", name !== "overview");
-  $("attemptSection").classList.toggle("hidden", name !== "attempt");
-  $("statusSection").classList.toggle("hidden", name !== "status");
-}
-
-function formatMoney(value) {
-  return Number(value).toLocaleString("en-EG", {
-    style:"currency",
-    currency:"EGP"
-  });
-}
-
-function formatTime(seconds) {
-  const safe = Math.max(0, Number(seconds) || 0);
-  const minutes = Math.floor(safe / 60);
-  const remaining = safe % 60;
-  return String(minutes).padStart(2,"0") + ":" +
-         String(remaining).padStart(2,"0");
-}
-
-function showError(error, fallback) {
-  console.error(error);
-  showMessage(
-    error && error.message ? error.message : fallback,
-    "error"
-  );
-}
-
-async function callRpc(name, params = {}) {
-  const {data,error} = await db.rpc(name,params);
-  if(error) throw error;
-  return data;
+function cairoInputMinimum(){
+  const now=new Date();
+  const parts=new Intl.DateTimeFormat("en-CA",{timeZone:CAIRO_TIME_ZONE,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(now);
+  const get=k=>parts.find(p=>p.type===k).value;
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
 }
 
 /* INITIALIZATION */
-async function initializePage() {
-  try {
-    const {data,error} = await db.auth.getSession();
-    if(error) throw error;
-
-    if(!data.session) {
-      window.location.href = "login.html";
-      return;
-    }
-
-    currentUser = data.session.user;
-
-    const {data:skill,error:skillError} = await db
-      .from("skills")
-      .select("id,skill_name,placement_fee")
-      .eq("skill_code","reading")
-      .eq("is_active",true)
-      .single();
-
-    if(skillError) throw skillError;
-    if(!skill) throw new Error("Reading skill is unavailable.");
-
-    readingSkill = skill;
-
-    showMain();
-    hideMessage();
-
-    await refreshPageData();
-
-  } catch(error) {
-    showError(error,"Could not load the Reading assessment.");
-  }
+async function initializePage(){
+  try{
+    const {data,error}=await db.auth.getSession();if(error)throw error;
+    if(!data.session){window.location.href="login.html";return}
+    currentUser=data.session.user;
+    const {data:skill,error:skillError}=await db.from("skills").select("id,skill_name").eq("skill_code","reading").eq("is_active",true).single();
+    if(skillError)throw skillError;if(!skill)throw new Error("Reading skill is unavailable.");
+    readingSkill=skill;
+    $("appointmentDate").min=cairoInputMinimum();
+    showMain();hideMessage();await refreshPageData();
+  }catch(error){showError(error,"Could not load the Reading assessment.")}
 }
 
-/* LOAD PAYMENT AND ATTEMPT INFORMATION */
-async function refreshPageData() {
-  try {
-    const results = await Promise.all([
+/* REFRESH BOOKING, PAYMENT INSTRUCTIONS, TESTS AND ATTEMPT */
+async function refreshPageData(){
+  try{
+    const [bookings,instructions,tests,attempts]=await Promise.all([
+      callRpc("get_my_skill_placement_bookings"),
+      callRpc("get_my_skill_placement_payment_instructions"),
       callRpc("get_my_reading_placement_options"),
-      callRpc("get_my_reading_placement_payment_status"),
       callRpc("get_my_reading_placement_attempt")
     ]);
-
-    placementOptions = results[0] || [];
-    paymentRecords = results[1] || [];
-
-    const latestAttempt = results[2] && results[2].length
-      ? results[2][0]
-      : null;
-
-    if(latestAttempt) {
-      currentAttemptId = latestAttempt.attempt_id;
-
-      if(latestAttempt.attempt_status === "in_progress") {
-        await loadAttempt(currentAttemptId);
-        return;
-      }
-
-      if(latestAttempt.attempt_status === "failed") {
-        currentAttemptId = null;
-        currentDeadline = null;
-        renderOverview();
-        return;
-      }
-
-      displayAttemptStatus(latestAttempt);
-      return;
+    bookingRows=asArray(bookings);
+    paymentInstructions=String(instructions||"");
+    placementOptions=asArray(tests);
+    activeRescheduleState=null;
+    const readingBooking=bookingRows.find(row=>row.skill_code==="reading"&&row.appointment_id);
+    if(readingBooking){
+      const rescheduleRows=await callRpc("get_my_skill_placement_reschedule_state",{p_appointment_id:readingBooking.appointment_id});
+      activeRescheduleState=asArray(rescheduleRows)[0]||null;
     }
+    const latestAttempt=asArray(attempts)[0]||null;
 
-    currentAttemptId = null;
-    renderOverview();
-
-  } catch(error) {
-    showError(error,"Could not retrieve your assessment information.");
-  }
+    if(latestAttempt){
+      currentAttemptId=latestAttempt.attempt_id;
+      if(latestAttempt.attempt_status==="in_progress"){await loadAttempt(currentAttemptId);return}
+      if(["failed","submitted","reviewed"].includes(latestAttempt.attempt_status)){
+        currentAttemptId=null;currentDeadline=null;displayAttemptStatus(latestAttempt);return;
+      }
+    }
+    currentAttemptId=null;currentDeadline=null;renderOverview();
+  }catch(error){showError(error,"Could not retrieve your assessment and booking information.")}
 }
 
-/* PAYMENT AND TEST OVERVIEW */
-function renderOverview() {
+/* BOOKING AND PAYMENT WORKFLOW */
+function latestReadingBooking(){
+  return bookingRows
+    .filter(row=>row.skill_code==="reading")
+    .sort((a,b)=>new Date(b.requested_at||0)-new Date(a.requested_at||0))[0]||null;
+}
+function renderOverview(){
   showSection("overview");
-
-  const publishedTests = placementOptions.filter(
-    item => item.test_id !== null &&
-            item.test_id !== undefined
-  );
-
-  if(!publishedTests.length) {
-    $("testInformation").textContent =
-      "The Reading placement assessment is not available yet. Please check again later.";
-
-    $("paymentInformation").replaceChildren();
-    $("paymentFormSection").classList.add("hidden");
-    $("startSection").classList.add("hidden");
-    return;
-  }
-
-  const selectedTest = publishedTests[0];
-
-  $("testInformation").innerHTML = `
-    <div class="test-card">
-      <h3>${escapeHtml(selectedTest.test_title || "Reading Assessment")}</h3>
-      <div class="meta">
-        <span>Duration: ${Number(selectedTest.duration_minutes)} minutes</span>
-        <span>Total marks: ${Number(selectedTest.total_marks || 0)}</span>
-        <span>Placement fee: ${formatMoney(selectedTest.placement_fee)}</span>
-      </div>
-      <p>${escapeHtml(selectedTest.test_description || "")}</p>
-    </div>
-  `;
-
-  const latestPayment = paymentRecords.length
-    ? paymentRecords[0]
-    : null;
-
-  const approvedOption = publishedTests.find(
-    item => item.payment_id !== null &&
-            item.payment_id !== undefined
-  );
-
-  $("paymentInformation").replaceChildren();
-
-  if(approvedOption) {
-    const box = document.createElement("div");
-    box.className = "notice success";
-    box.textContent =
-      "Your payment has been approved. You can now start your assessment.";
-
-    $("paymentInformation").append(box);
-    $("paymentFormSection").classList.add("hidden");
-    $("startSection").classList.remove("hidden");
-
-    $("startBtn").onclick = () => startAssessment(
-      approvedOption.test_id,
-      approvedOption.payment_id
-    );
-
-    return;
-  }
-
-  if(latestPayment &&
-     latestPayment.payment_status === "pending") {
-
-    const box = document.createElement("div");
-    box.className = "notice warning";
-    box.textContent =
-      "Your payment receipt has been submitted and is awaiting teacher approval.";
-
-    $("paymentInformation").append(box);
-    $("paymentFormSection").classList.add("hidden");
-    $("startSection").classList.add("hidden");
-    return;
-  }
-
-  if(latestPayment &&
-     latestPayment.payment_status === "rejected") {
-
-    const box = document.createElement("div");
-    box.className = "notice error";
-    box.textContent =
-      "Your previous payment request was rejected. " +
-      (latestPayment.teacher_note || "You may submit a new receipt.");
-
-    $("paymentInformation").append(box);
-
-  } else if(latestPayment &&
-            latestPayment.payment_status === "approved") {
-
-    const box = document.createElement("div");
-    box.className = "notice warning";
-    box.textContent =
-      "Your previous approved payment has already been used for an assessment. " +
-      "A new paid attempt requires a new payment.";
-
-    $("paymentInformation").append(box);
-  }
-
-  $("paymentFormSection").classList.remove("hidden");
+  $("appointmentSection").classList.add("hidden");
+  $("paymentSection").classList.add("hidden");
   $("startSection").classList.add("hidden");
-}
+  $("bookingSection").replaceChildren();
 
-/* HTML ESCAPING */
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
-  })[char]);
-}
-
-/* RECEIPT UPLOAD */
-$("uploadReceiptBtn").addEventListener("click", uploadReceipt);
-
-async function uploadReceipt() {
-  const button = $("uploadReceiptBtn");
-  const file = $("receiptFile").files[0];
-
-  if(!file) {
-    showMessage("Please select your payment receipt first.","error");
-    return;
+  const availableTests=placementOptions.filter(x=>x.test_id!==null&&x.test_id!==undefined);
+  if(!availableTests.length){
+    $("testInformation").textContent="The Reading placement assessment is not available yet. Please check again later.";
+  }else{
+    const selected=availableTests[0];
+    $("testInformation").innerHTML=`<div class="test-card"><h3>${escapeHtml(selected.test_title||"Reading Assessment")}</h3><div class="meta"><span>Duration: ${Number(selected.duration_minutes)||0} minutes</span><span>Total marks: ${Number(selected.total_marks)||0}</span></div><p>${escapeHtml(selected.test_description||"")}</p></div>`;
   }
 
-  const allowedTypes = [
-    "image/jpeg",
-    "image/png",
-    "image/webp",
-    "application/pdf"
-  ];
-
-  if(!allowedTypes.includes(file.type)) {
-    showMessage("Only JPG, PNG, WEBP and PDF files are allowed.","error");
-    return;
+  const booking=latestReadingBooking();
+  activeBooking=booking;
+  if(!booking){
+    const box=document.createElement("div");box.className="booking-card";
+    box.innerHTML="<h3>Book Your Reading Placement Assessment</h3><p>Submit a booking request. Your teacher must approve it before you can choose an appointment.</p>";
+    const btn=document.createElement("button");btn.type="button";btn.textContent="Request Reading Placement Booking";btn.addEventListener("click",createBookingRequest);
+    box.append(btn);$("bookingSection").append(box);return;
   }
 
-  if(file.size > 10 * 1024 * 1024) {
-    showMessage("The receipt file must not exceed 10 MB.","error");
-    return;
+  const card=document.createElement("div");card.className="booking-card";
+  const statusLabels={pending:"Waiting for teacher approval",approved:"Approved — choose your appointment",rejected:"Booking request rejected",expired:"Booking request expired",appointment_selected:"Appointment selected"};
+  card.innerHTML=`<h3>Reading Booking Status</h3><p><strong>${escapeHtml(statusLabels[booking.request_status]||booking.request_status||"Status unavailable")}</strong></p><p class="muted small">Request submitted: ${escapeHtml(formatCairoDate(booking.requested_at))}</p>`;
+  if(booking.request_status==="rejected")card.insertAdjacentHTML("beforeend",'<p class="notice error">Your booking request was not approved. You may submit a new request.</p>');
+  if(booking.request_status==="expired")card.insertAdjacentHTML("beforeend",'<p class="notice warning">Your booking request has expired. Please submit a new request.</p>');
+  if(["rejected","expired"].includes(booking.request_status) && !booking.appointment_id){
+    const retry=document.createElement("button");
+    retry.type="button";
+    retry.textContent="Submit a New Booking Request";
+    retry.addEventListener("click",createBookingRequest);
+    card.append(retry);
+  }
+  if(booking.request_status==="pending")card.insertAdjacentHTML("beforeend",'<p class="notice">Your request is awaiting teacher approval. Refresh this page later to check for an update.</p>');
+  if(booking.request_status==="approved"){
+    const expiry=booking.approval_expires_at?` Approval expires: ${formatCairoDate(booking.approval_expires_at)}.`:"";
+    card.insertAdjacentHTML("beforeend",`<p class="notice success">Your teacher approved the request. Choose your appointment date and time.${escapeHtml(expiry)}</p>`);
+    $("appointmentSection").classList.remove("hidden");
+  }
+  $("bookingSection").append(card);
+
+  if(!booking.appointment_id)return;
+
+  const appointmentStatus=booking.appointment_status;
+  const appointmentCard=document.createElement("div");appointmentCard.className="booking-card";
+  appointmentCard.innerHTML=`<h3>Your Appointment</h3><p><strong>Date and time:</strong> ${escapeHtml(formatCairoDate(booking.appointment_at))}</p><p><strong>Appointment status:</strong> ${escapeHtml(appointmentStatus||"Unknown")}</p><p><strong>Fee:</strong> ${formatMoney(booking.fee_amount)}</p>`;
+  $("bookingSection").append(appointmentCard);
+
+  if(appointmentStatus==="confirmed"){
+    renderReschedulePanel(booking);
   }
 
-  button.disabled = true;
-  button.textContent = "Uploading...";
-
-  let uploadedPath = null;
-
-  try {
-    const safeName = file.name
-      .replace(/[^a-zA-Z0-9._-]/g,"_")
-      .slice(-100);
-
-    const path =
-      currentUser.id + "/" +
-      Date.now() + "-" + safeName;
-
-    const {error:uploadError} = await db.storage
-      .from(RECEIPT_BUCKET)
-      .upload(path,file,{
-        cacheControl:"3600",
-        upsert:false,
-        contentType:file.type
-      });
-
-    if(uploadError) throw uploadError;
-
-    uploadedPath = path;
-
-    await callRpc(
-      "create_skill_placement_payment_request",
-      {
-        p_skill_id:readingSkill.id,
-        p_receipt_path:path
-      }
-    );
-
-    uploadedPath = null;
-    $("receiptFile").value = "";
-
-    showMessage(
-      "Your receipt has been uploaded and your payment request has been submitted.",
-      "success"
-    );
-
-    await refreshPageData();
-
-  } catch(error) {
-    if(uploadedPath) {
-      try {
-        await db.storage
-          .from(RECEIPT_BUCKET)
-          .remove([uploadedPath]);
-      } catch(cleanupError) {
-        console.error("Receipt cleanup failed:", cleanupError);
+  if(appointmentStatus==="awaiting_payment"){
+    $("paymentSection").classList.remove("hidden");
+    $("paymentInstructions").textContent=paymentInstructions||"Payment instructions have not been added yet. Please contact your teacher.";
+    $("appointmentPaymentDetails").innerHTML=`<div class="notice warning"><strong>Payment deadline:</strong> ${escapeHtml(formatCairoDate(booking.payment_deadline_at))}<br><strong>Amount due:</strong> ${formatMoney(booking.fee_amount)}</div>`;
+  }else if(appointmentStatus==="payment_pending"){
+    appointmentCard.insertAdjacentHTML("beforeend",'<div class="notice warning">Your receipt has been submitted. Your teacher must approve the payment before the assessment can be started.</div>');
+  }else if(appointmentStatus==="confirmed"){
+    const startAt=new Date(booking.appointment_at).getTime();
+    const now=Date.now();
+    const canStart=now>=startAt&&now<=startAt+15*60*1000;
+    const when=now<startAt?"Your assessment will become available at the appointment time.":now>startAt+15*60*1000?"The 15-minute start window has passed. Please contact your teacher.":"Your appointment is active. You can start the assessment now.";
+    $("startAppointmentDetails").innerHTML=`<div class="notice ${
+canStart?"success":"warning"}
+">${escapeHtml(when)}<br><strong>Appointment:</strong> ${escapeHtml(formatCairoDate(booking.appointment_at))}</div>`;
+    if(canStart){
+      const test=availableTests[0];
+      if(test){
+        $("startSection").classList.remove("hidden");
+        $("startBtn").onclick=()=>startAssessment(booking.appointment_id,test.test_id);
+      }else{
+        $("startAppointmentDetails").insertAdjacentHTML("beforeend",'<p class="notice error">No assigned Reading test is currently available. Please contact your teacher.</p>');
       }
     }
-
-    showError(error,"Could not submit your payment receipt.");
-  } finally {
-    button.disabled = false;
-    button.textContent = "Upload Receipt";
+  }else if(["cancelled","expired","missed"].includes(appointmentStatus)){
+    appointmentCard.insertAdjacentHTML("beforeend",'<div class="notice error">This appointment is no longer active. Please contact your teacher for the next step.</div>');
   }
 }
 
-/* START ASSESSMENT */
-async function startAssessment(testId,paymentId) {
-  const button = $("startBtn");
-  button.disabled = true;
-  button.textContent = "Starting...";
 
-  try {
-    if(!confirm(
-      "Your assessment timer will start immediately. " +
-      "If time expires before submission, this attempt will fail " +
-      "and a new payment will be required. Continue?"
-    )) {
+/* ONE-TIME APPOINTMENT RESCHEDULING */
+function renderReschedulePanel(booking){
+  const state=activeRescheduleState;
+  const card=document.createElement("div");
+  card.className="booking-card";
+  card.innerHTML="<h3>Change Your Appointment</h3><p class=\"muted small\">You may request one appointment change before your current appointment begins. All times are Cairo time.</p>";
+
+  if(!state){
+    card.insertAdjacentHTML("beforeend",'<div class="notice error">Your rescheduling status could not be loaded. Please refresh the page.</div>');
+    $("bookingSection").append(card);
+    return;
+  }
+
+  const status=state.reschedule_status;
+  const deadline=state.payment_deadline_at?new Date(state.payment_deadline_at).getTime():null;
+  const labels={
+    pending_payment:"Additional payment required",
+    payment_pending:"Receipt submitted — awaiting teacher approval",
+    approved:"Appointment change approved",
+    rejected:"Appointment change rejected",
+    expired:"Rescheduling request expired",
+    cancelled:"Rescheduling request cancelled"
+  };
+
+  if(status){
+    card.insertAdjacentHTML("beforeend",`<p><strong>Status:</strong> ${escapeHtml(labels[status]||status)}</p>`);
+    if(state.old_appointment_at)card.insertAdjacentHTML("beforeend",`<p class="small muted">Original appointment: ${escapeHtml(formatCairoDate(state.old_appointment_at))}</p>`);
+    if(state.new_appointment_at)card.insertAdjacentHTML("beforeend",`<p><strong>Requested new time:</strong> ${escapeHtml(formatCairoDate(state.new_appointment_at))}</p>`);
+  }
+
+  if(status==="pending_payment"){
+    card.insertAdjacentHTML("beforeend",`<div class="notice warning"><strong>Additional amount:</strong> ${formatMoney(state.difference_amount)}<br><strong>Payment deadline:</strong> ${escapeHtml(formatCairoDate(state.payment_deadline_at))}<br>Your original appointment remains unchanged until the teacher approves the additional payment.</div>`);
+    if(deadline && deadline>Date.now()){
+      card.insertAdjacentHTML("beforeend",'<label for="rescheduleReceiptFile">Additional payment receipt</label><input type="file" id="rescheduleReceiptFile" accept="image/jpeg,image/png,image/webp,application/pdf"><div class="actions"><button type="button" id="uploadRescheduleReceiptBtn">Upload Rescheduling Receipt</button></div>');
+      $("uploadRescheduleReceiptBtn").addEventListener("click",uploadRescheduleReceipt);
+    }
+else{
+      card.insertAdjacentHTML("beforeend",'<div class="notice error">The payment deadline has passed. Refresh the page to update this request before trying again.</div>');
+    }
+  }
+else if(status==="payment_pending"){
+    card.insertAdjacentHTML("beforeend",'<div class="notice warning">Your additional payment receipt has been submitted. Your original appointment remains unchanged until your teacher approves the request.</div>');
+  }
+else if(status==="approved"){
+    card.insertAdjacentHTML("beforeend",'<div class="notice success">Your appointment change has been approved. The new appointment time is shown above.</div>');
+  }
+else if(status==="rejected"||status==="expired"||status==="cancelled"){
+    card.insertAdjacentHTML("beforeend",'<div class="notice">Your original appointment remains in place. If rescheduling is available again, you can submit a new request below.</div>');
+  }
+
+  const mayRequest=Number(state.reschedule_count)===0 && (!status || ["rejected","expired","cancelled"].includes(status));
+  if(mayRequest){
+    card.insertAdjacentHTML("beforeend",'<label for="rescheduleDate">New appointment date and time (Cairo time)</label><input type="datetime-local" id="rescheduleDate"><div class="actions"><button type="button" id="requestRescheduleBtn">Request Appointment Change</button></div>');
+    $("rescheduleDate").min=cairoInputMinimum();
+    $("requestRescheduleBtn").addEventListener("click",requestReschedule);
+  }
+else if(Number(state.reschedule_count)>=1 && status==="approved"){
+    card.insertAdjacentHTML("beforeend",'<p class="muted small">Your one permitted appointment change has been used.</p>');
+  }
+
+  $("bookingSection").append(card);
+}
+
+async function requestReschedule(){
+  const button=$("requestRescheduleBtn");
+  if(!button)return;
+  button.disabled=true;button.textContent="Submitting...";
+  try{
+    if(!activeBooking||!activeBooking.appointment_id)throw new Error("Your confirmed appointment could not be found.");
+    const newAppointmentIso=cairoLocalInputToIso($("rescheduleDate").value);
+    await callRpc("request_skill_placement_reschedule",{
+      p_appointment_id:activeBooking.appointment_id,
+      p_new_appointment_at:newAppointmentIso
+    });
+    showMessage("Your appointment change request has been submitted.", "success");
+    await refreshPageData();
+  }
+catch(error){
+    showError(error,"Could not submit your appointment change request.");
+  }
+finally{
+    button.disabled=false;button.textContent="Request Appointment Change";
+  }
+}
+
+async function uploadRescheduleReceipt(){
+  const button=$("uploadRescheduleReceiptBtn");
+  const file=$("rescheduleReceiptFile")?.files?.[0];
+  if(!button)return;
+  if(!file){
+showMessage("Please select your additional payment receipt first.","error");return}
+  const allowed=["image/jpeg","image/png","image/webp","application/pdf"];
+  if(!allowed.includes(file.type)){
+showMessage("Only JPG, PNG, WEBP and PDF files are allowed.","error");return}
+  if(file.size>10*1024*1024){
+showMessage("The receipt file must not exceed 10 MB.","error");return}
+  if(!activeRescheduleState||!activeRescheduleState.request_id||activeRescheduleState.reschedule_status!=="pending_payment"){
+    showMessage("There is no rescheduling request awaiting payment.","error");return;
+  }
+
+  button.disabled=true;button.textContent="Uploading...";
+  let uploadedPath=null;
+  try{
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-90);
+    const uniqueName=Date.now()+"-"+crypto.randomUUID()+"-"+safeName;
+    const path=currentUser.id+"/"+activeRescheduleState.request_id+"/"+uniqueName;
+    const {
+error:uploadError}
+=await db.storage.from(RECEIPT_BUCKET).upload(path,file,{
+      cacheControl:"3600",upsert:false,contentType:file.type
+    });
+    if(uploadError)throw uploadError;
+    uploadedPath=path;
+    const result=await callRpc("submit_skill_placement_reschedule_payment",{
+      p_reschedule_request_id:activeRescheduleState.request_id,
+      p_receipt_path:path
+    });
+    if(result===null){
+      await db.storage.from(RECEIPT_BUCKET).remove([uploadedPath]);
+      uploadedPath=null;
+      showMessage("The payment deadline has passed. Your rescheduling request has expired.","error");
+      await refreshPageData();
       return;
     }
-
-    const attemptId = await callRpc(
-      "start_skill_placement_test",
-      {
-        p_test_id:testId,
-        p_payment_id:paymentId
-      }
-    );
-
-    currentAttemptId = attemptId;
-    await loadAttempt(attemptId);
-
-  } catch(error) {
-    showError(error,"Could not start the assessment.");
-  } finally {
-    button.disabled = false;
-    button.textContent = "Start Assessment";
+    uploadedPath=null;
+    $("rescheduleReceiptFile").value="";
+    showMessage("Your additional payment receipt has been submitted for teacher review.","success");
+    await refreshPageData();
   }
+catch(error){
+    if(uploadedPath){
+      try{
+await db.storage.from(RECEIPT_BUCKET).remove([uploadedPath])}
+      catch(cleanupError){
+console.error("Rescheduling receipt cleanup failed:",cleanupError)}
+    }
+    showError(error,"Could not submit your rescheduling receipt.");
+  }
+finally{
+    button.disabled=false;button.textContent="Upload Rescheduling Receipt";
+  }
+}
+
+async function createBookingRequest(){
+  const btn=$("bookingSection").querySelector("button");if(btn){
+btn.disabled=true;btn.textContent="Submitting..."}
+  try{
+    await callRpc("create_skill_placement_booking_request",{
+p_skill_id:readingSkill.id});
+    showMessage("Your Reading booking request has been submitted successfully.","success");
+    await refreshPageData();
+  }
+catch(error){
+showError(error,"Could not submit your booking request.")}
+  finally{
+if(btn){
+btn.disabled=false;btn.textContent="Request Reading Placement Booking"}
+}
+}
+$("selectAppointmentBtn").addEventListener("click",selectAppointment);
+async function selectAppointment(){
+  const btn=$("selectAppointmentBtn");btn.disabled=true;btn.textContent="Confirming...";
+  try{
+    if(!activeBooking||!activeBooking.request_id)throw new Error("Your approved booking request could not be found.");
+    const appointmentIso=cairoLocalInputToIso($("appointmentDate").value);
+    await callRpc("select_skill_placement_appointment",{
+p_request_id:activeBooking.request_id,p_appointment_at:appointmentIso});
+    $("appointmentDate").value="";
+    showMessage("Your appointment has been selected. Please complete payment within three hours.","success");
+    await refreshPageData();
+  }
+catch(error){
+showError(error,"Could not select this appointment.")}
+  finally{
+btn.disabled=false;btn.textContent="Confirm Appointment"}
+}
+
+/* RECEIPT UPLOAD: user_id / appointment_id / filename */
+$("uploadReceiptBtn").addEventListener("click",uploadReceipt);
+async function uploadReceipt(){
+  const button=$("uploadReceiptBtn"),file=$("receiptFile").files[0];
+  if(!file){
+showMessage("Please select your payment receipt first.","error");return}
+  const allowed=["image/jpeg","image/png","image/webp","application/pdf"];
+  if(!allowed.includes(file.type)){
+showMessage("Only JPG, PNG, WEBP and PDF files are allowed.","error");return}
+  if(file.size>10*1024*1024){
+showMessage("The receipt file must not exceed 10 MB.","error");return}
+  if(!activeBooking||!activeBooking.appointment_id||activeBooking.appointment_status!=="awaiting_payment"){
+showMessage("There is no appointment awaiting payment.","error");return}
+  button.disabled=true;button.textContent="Uploading...";
+  let uploadedPath=null;
+  try{
+    const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").slice(-90);
+    const uniqueName=Date.now()+"-"+crypto.randomUUID()+"-"+safeName;
+    const path=currentUser.id+"/"+activeBooking.appointment_id+"/"+uniqueName;
+    const {
+error:uploadError}
+=await db.storage.from(RECEIPT_BUCKET).upload(path,file,{
+cacheControl:"3600",upsert:false,contentType:file.type});
+    if(uploadError)throw uploadError;
+    uploadedPath=path;
+    await callRpc("submit_skill_placement_booking_payment",{
+p_appointment_id:activeBooking.appointment_id,p_receipt_path:path});
+    uploadedPath=null;$("receiptFile").value="";
+    showMessage("Your receipt has been submitted and is awaiting teacher approval.","success");
+    await refreshPageData();
+  }
+catch(error){
+    if(uploadedPath){
+try{
+await db.storage.from(RECEIPT_BUCKET).remove([uploadedPath])}
+catch(cleanupError){
+console.error("Receipt cleanup failed:",cleanupError)}
+}
+    showError(error,"Could not submit your payment receipt.");
+  }
+finally{
+button.disabled=false;button.textContent="Upload Receipt"}
+}
+
+/* START ASSESSMENT THROUGH APPROVED BOOKING */
+async function startAssessment(appointmentId,testId){
+  const button=$("startBtn");button.disabled=true;button.textContent="Starting...";
+  try{
+    if(!confirm("Your assessment timer will start immediately. If time expires before submission, this attempt will fail. Continue?"))return;
+    const attemptId=await callRpc("start_skill_placement_booking_test",{
+p_appointment_id:appointmentId,p_test_id:testId});
+    currentAttemptId=attemptId;await loadAttempt(attemptId);
+  }
+catch(error){
+showError(error,"Could not start the assessment. Check that your payment is approved and that you are within your appointment start window.")}
+  finally{
+button.disabled=false;button.textContent="Start Assessment"}
 }
 
 /* LOAD / RESUME ATTEMPT */
